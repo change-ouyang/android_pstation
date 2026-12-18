@@ -64,7 +64,17 @@ android_pstation/
 
 ## 3. 构建（GitHub Actions，推荐）
 
-推进仓库即可，不用本机装任何东西：
+仓库：**https://github.com/change-ouyang/android_pstation**（私有）
+Actions 页：https://github.com/change-ouyang/android_pstation/actions
+
+换机器或新建仓库时：
+
+```powershell
+.\tools\push-github.ps1 -Token ghp_xxxxxxxx        # 有 PAT：自动建私有仓库并推送
+.\tools\push-github.ps1 -RemoteUrl https://github.com/change-ouyang/android_pstation.git   # 仓库已存在：只推送
+```
+
+推进去即可，不用本机装任何东西：
 
 ```bash
 cd E:\AI_Agent\android_pstation
