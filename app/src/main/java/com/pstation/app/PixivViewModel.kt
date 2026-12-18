@@ -179,6 +179,11 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(history = empty, message = "历史已清空") }
     }
 
+    fun removeHistory(id: Long) {
+        val rest = history.remove(id)
+        _state.update { it.copy(history = rest) }
+    }
+
     /** 保存失败时把「没权限」和「网络挂了」分开说，别让用户瞎试 */
     private fun failureHint(): String {
         val ctx = getApplication<Application>()

@@ -15,13 +15,24 @@ class History(context: Context) {
 
     fun add(id: Long): List<Long> {
         val merged = (listOf(id) + ids()).distinct().take(MAX)
-        sp.edit().putString(KEY, merged.joinToString(",")).apply()
+        save(merged)
         return merged
+    }
+
+    /** 删掉单条，返回删完后的列表 */
+    fun remove(id: Long): List<Long> {
+        val rest = ids().filterNot { it == id }
+        save(rest)
+        return rest
     }
 
     fun clear(): List<Long> {
         sp.edit().clear().apply()
         return emptyList()
+    }
+
+    private fun save(ids: List<Long>) {
+        sp.edit().putString(KEY, ids.joinToString(",")).apply()
     }
 
     companion object {

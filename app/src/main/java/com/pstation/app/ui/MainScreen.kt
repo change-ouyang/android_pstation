@@ -13,10 +13,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -24,7 +25,8 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,6 +40,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -79,7 +82,9 @@ data class MainActions(
     val onQuery: () -> Unit = {},
     val onSaveAll: () -> Unit = {},
     val onSaveOne: (PageRef) -> Unit = {},
-    val onHistoryClick: (Long) -> Unit = {},
+    val onHistoryPick: (Long) -> Unit = {},
+    val onHistoryRemove: (Long) -> Unit = {},
+    val onHistoryClear: () -> Unit = {},
 )
 
 @Composable
@@ -117,7 +122,9 @@ fun MainScreen(vm: PixivViewModel) {
             onQuery = vm::query,
             onSaveAll = vm::saveAll,
             onSaveOne = vm::saveOne,
-            onHistoryClick = { id -> vm.onInput(id.toString()) },
+            onHistoryPick = { id -> vm.onInput(id.toString()) },
+            onHistoryRemove = vm::removeHistory,
+            onHistoryClear = vm::clearHistory,
         )
     }
 
@@ -140,6 +147,8 @@ fun MainScreenContent(
     onOpenPreview: (Int) -> Unit,
     onClosePreview: () -> Unit,
 ) {
+    var showHistory by remember { mutableStateOf(false) }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -151,7 +160,7 @@ fun MainScreenContent(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.height(10.dp))
-            Header()
+            Header(onOpenHistory = { showHistory = true })
             Spacer(Modifier.height(14.dp))
             InputBlock(state, actions.onInput, actions.onExt)
             Spacer(Modifier.height(10.dp))
@@ -171,11 +180,6 @@ fun MainScreenContent(
                 Text(if (state.loading) "解析中…" else "解析并预览")
             }
 
-            if (state.history.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                HistoryRow(state.history, actions.onHistoryClick)
-            }
-
             state.illust?.let { info ->
                 Spacer(Modifier.height(12.dp))
                 InfoCard(info)
@@ -186,6 +190,19 @@ fun MainScreenContent(
 
             BottomBar(state, actions.onSaveAll)
         }
+    }
+
+    if (showHistory) {
+        HistoryDialog(
+            history = state.history,
+            onPick = { id ->
+                actions.onHistoryPick(id)
+                showHistory = false
+            },
+            onRemove = actions.onHistoryRemove,
+            onClear = actions.onHistoryClear,
+            onDismiss = { showHistory = false },
+        )
     }
 
     // 索引越界（重新解析后页数变少）就别硬开，直接当没打开
@@ -200,19 +217,24 @@ fun MainScreenContent(
 }
 
 @Composable
-private fun Header() {
-    Column {
-        Text(
-            text = "P站看图",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = "作品 ID → 高清原图 · 三镜像自动切换 · v${BuildConfig.VERSION_NAME}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun Header(onOpenHistory: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "P站看图",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = "作品 ID → 高清原图 · 三镜像自动切换 · v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(onClick = onOpenHistory) {
+            Text("历史")
+        }
     }
 }
 
@@ -357,28 +379,60 @@ private fun EmptyState(
     }
 }
 
-/** 常驻的历史记录条：点一下把 id 回显到输入框，搜索交给输入框后面的放大镜 */
+/** 历史记录弹窗：点条目回显到输入框，右侧垃圾桶删单条，底部「全部清除」 */
 @Composable
-private fun HistoryRow(history: List<Long>, onPick: (Long) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = "历史",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.width(8.dp))
-        LazyRow(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            items(history) { id ->
-                AssistChip(
-                    onClick = { onPick(id) },
-                    label = { Text(id.toString()) },
+private fun HistoryDialog(
+    history: List<Long>,
+    onPick: (Long) -> Unit,
+    onRemove: (Long) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("历史记录") },
+        text = {
+            if (history.isEmpty()) {
+                Text(
+                    text = "还没有搜索记录",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            } else {
+                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                    items(history) { id ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = id.toString(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onPick(id) }
+                                    .padding(vertical = 12.dp),
+                            )
+                            IconButton(onClick = { onRemove(id) }) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "删除这条",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
             }
-        }
-    }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("关闭") }
+        },
+        dismissButton = {
+            TextButton(onClick = onClear, enabled = history.isNotEmpty()) {
+                Text("全部清除")
+            }
+        },
+    )
 }
 
 @Composable
