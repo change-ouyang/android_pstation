@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicReference
  *   单图  -> https://pixiv.re/{id}.{ext}
  *   多图  -> https://pixiv.re/{id}-{n}.{ext}   (n 从 1 开始)
  *
- * 三个镜像并发探测，谁先返回 image/* 就用谁；命中的镜像记下来，后续优先复用。
+ * 三个镜像并发探测，谁先返回图片（Content-Type 以 image 开头）就用谁；命中的镜像记下来，后续优先复用。
  */
 object PixivSource {
 
