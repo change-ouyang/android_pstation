@@ -58,7 +58,24 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onInput(value: String) {
-        _state.update { it.copy(input = value) }
+        if (value.isEmpty()) {
+            // 清空输入时把上一次的解析结果一并收掉，别让下面的网格/信息卡残留在那；
+            // 同时取消还在跑的解析，否则它返回后会把清空的界面又填满
+            queryJob?.cancel()
+            _state.update {
+                it.copy(
+                    input = "",
+                    pages = emptyList(),
+                    illust = null,
+                    currentId = 0L,
+                    savedCount = 0,
+                    message = null,
+                    loading = false,
+                )
+            }
+        } else {
+            _state.update { it.copy(input = value) }
+        }
     }
 
     fun setExt(ext: String) {
