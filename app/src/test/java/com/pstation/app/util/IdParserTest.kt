@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * android_network 的教训：每个修过的坑都配一条回归断言，别让同一个 bug 回来第二次。
+ * 教训：每个修过的坑都配一条回归断言，别让同一个 bug 回来第二次。
  * 这批断言锁住「ID 解析」这个唯一的输入入口。
  */
 class IdParserTest {

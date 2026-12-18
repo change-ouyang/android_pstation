@@ -1,6 +1,8 @@
 # 搭建 android_pstation 的构建工具链（JDK17 + Gradle 8.7 + Android SDK 34）
 $ErrorActionPreference = "Stop"
-$tc   = "E:\AI_Agent\.toolchain"
+# 工具链放在项目同级目录，路径由脚本位置推导
+$root = Split-Path -Parent $PSScriptRoot
+$tc   = Join-Path (Split-Path -Parent $root) ".toolchain"
 $sdk  = "$tc\android-sdk"
 New-Item -ItemType Directory -Force -Path $tc, $sdk | Out-Null
 

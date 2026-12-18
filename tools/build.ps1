@@ -1,7 +1,8 @@
 # 一键出 debug APK
 $ErrorActionPreference = "Stop"
-$root = "E:\AI_Agent\android_pstation"
-$tc   = "E:\AI_Agent\.toolchain"
+# 路径全部由脚本位置推导，不写死本机绝对路径
+$root = Split-Path -Parent $PSScriptRoot
+$tc   = Join-Path (Split-Path -Parent $root) ".toolchain"
 
 $jdk = Get-ChildItem $tc -Directory -Filter "jdk-17*" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $jdk) { throw "JDK 17 not found. Run tools\install-toolchain.ps1 first." }

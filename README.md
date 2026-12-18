@@ -87,7 +87,7 @@ Actions：https://github.com/change-ouyang/android_pstation/actions
 推进去即可，不用本机装任何东西：
 
 ```bash
-cd E:\AI_Agent\android_pstation
+cd android_pstation
 git init -b main
 git add .
 git commit -m "feat: P站看图 android"
@@ -158,15 +158,15 @@ buildConfigField("String", "MIRRORS",
 
 应用图标/名称避免直接使用 “Pixiv” 商标，商店上架用「P站看图」这类中性名更安全。
 
-**包名不要动。** debug 包是 `com.pstation.app.debug`（release 是 `com.pstation.app`），两者可共存。一旦把 `.debug` 后缀去掉或改 `applicationId`，系统会当成全新应用 —— 已装版本的设置、历史、相册归属全部断掉，而且新包再也覆盖不了旧包。这条是 `android_network` 用血换来的：他们更名「流量消耗器」时特意保住包名 `com.ouyang.speedcheck` 不动。
+**包名不要动。** debug 包是 `com.pstation.app.debug`（release 是 `com.pstation.app`），两者可共存。一旦把 `.debug` 后缀去掉或改 `applicationId`，系统会当成全新应用 —— 已装版本的设置、历史、相册归属全部断掉，而且新包再也覆盖不了旧包。产品更名时只改显示名，包名必须原地不动。
 
 **批量保存时别切后台太久。** 下载跑在 `viewModelScope` 里，几个页面没问题；一次 30 张超大图时若息屏/切后台，运营商网络在 Doze 下会被限流，可能出现部分失败（失败会明确提示，重进前台重试即可）。彻底解决要上 WorkManager 前台服务，见待办第 1 条。
 
-## 8. 踩坑对照表（来自 `android_network`）
+## 8. 踩坑对照表
 
 同一台机器、同一套 CI、同一个出包链路踩过的坑，逐条在本项目上核对并处理：
 
-| android_network 的坑 | 症状 | 在 android_pstation 的处理 |
+| 已知坑 | 症状 | 本项目的处理 |
 |---|---|---|
 | CI 每次构建随机生成 debug keystore | 新包装不上，只能卸载重装 | `debug.keystore` 入库 + `signingConfigs.debug` 固定；两次构建证书指纹相同（`428adae5…4a24`） |
 | `versionCode` 写死不递增 | 分不清新旧，系统拒绝降级 | `versionCode = github.run_number`，`versionName = 1.0.N` |
