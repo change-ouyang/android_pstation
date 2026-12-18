@@ -4,8 +4,12 @@ import com.pstation.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -15,7 +19,8 @@ import java.util.concurrent.atomic.AtomicReference
  *   单图  -> https://pixiv.re/{id}.{ext}
  *   多图  -> https://pixiv.re/{id}-{n}.{ext}   (n 从 1 开始)
  *
- * 三个镜像并发探测，谁先返回图片（Content-Type 以 image 开头）就用谁；命中的镜像记下来，后续优先复用。
+ * 注意国内网络下只有 pixiv.re 通常可直连，另两个会连不上——
+ * 所以这里「谁先回来用谁」，绝不等注定超时的镜像把首屏拖住。
  */
 object PixivSource {
 
@@ -26,43 +31,57 @@ object PixivSource {
 
     private val preferred = AtomicReference<String?>(null)
 
+    /** 单次探测硬超时：连不上的镜像早点放弃 */
+    private const val PROBE_TIMEOUT_SEC = 8L
+
+    /** 整轮解析硬超时 */
+    private const val RESOLVE_TIMEOUT_MS = 12_000L
+
     fun buildUrl(mirror: String, id: Long, page: Int?, ext: String): String {
         val base = mirror.trimEnd('/')
         return if (page == null || page <= 0) "$base/$id.$ext" else "$base/$id-$page.$ext"
     }
 
     /**
-     * 探测地址是否真能出图。
-     * 先发 HEAD（省流量）；HEAD 被拒 403/405/501 或 200 但没给 Content-Type 时，
-     * 退回 `Range: bytes=0-0` 的 GET，只取一个字节再判一次。
+     * 探测地址能否出图。
+     * HEAD 成功就看 Content-Type；HEAD 给不出结论（200 无类型 / 403 / 405 / 501）才补一次
+     * `Range: bytes=0-0` 的 GET。网络直接失败就判死，不再补第二刀——否则每次都要白等两倍超时。
      */
     suspend fun probe(url: String): Boolean = withContext(Dispatchers.IO) {
-        val byHead: Boolean? = runCatching {
-            Http.client.newCall(Http.request(url, head = true)).execute().use { r ->
+        val verdict: Boolean? = try {
+            val call = Http.client.newCall(Http.request(url, head = true))
+            call.timeout().timeout(PROBE_TIMEOUT_SEC, TimeUnit.SECONDS)
+            call.execute().use { r ->
                 val type = r.header("Content-Type").orEmpty()
                 when {
                     r.code == 200 && type.startsWith("image/") -> true
-                    r.code == 200 -> null
-                    r.code == 403 || r.code == 405 || r.code == 501 -> null
+                    r.code == 200 || r.code == 403 || r.code == 405 || r.code == 501 -> null
                     else -> false
                 }
             }
-        }.getOrNull()
+        } catch (t: Throwable) {
+            false
+        }
 
-        if (byHead != null) return@withContext byHead
+        if (verdict != null) return@withContext verdict
 
-        runCatching {
-            val req = Http.imageRequest(url).newBuilder()
-                .header("Range", "bytes=0-0")
-                .build()
-            Http.client.newCall(req).execute().use { r ->
+        try {
+            val call = Http.client.newCall(
+                Http.imageRequest(url).newBuilder()
+                    .header("Range", "bytes=0-0")
+                    .build(),
+            )
+            call.timeout().timeout(PROBE_TIMEOUT_SEC, TimeUnit.SECONDS)
+            call.execute().use { r ->
                 val type = r.header("Content-Type").orEmpty()
                 (r.code == 200 || r.code == 206) && type.startsWith("image/")
             }
-        }.getOrDefault(false)
+        } catch (t: Throwable) {
+            false
+        }
     }
 
-    /** 解析单页，返回可访问的地址；所有镜像都失败时返回 null */
+    /** 解析单页：命中过的镜像先试，不行再三镜像竞速，第一个成功的立即返回 */
     suspend fun resolve(id: Long, page: Int?, ext: String): PageRef? {
         preferred.get()?.let { hit ->
             val url = buildUrl(hit, id, page, ext)
@@ -70,17 +89,22 @@ object PixivSource {
             preferred.compareAndSet(hit, null)
         }
 
-        val result = coroutineScope {
-            mirrors.map { mirror ->
-                async(Dispatchers.IO) {
+        return coroutineScope {
+            val winner = Channel<PageRef>(Channel.BUFFERED)
+            val jobs = mirrors.map { mirror ->
+                launch(Dispatchers.IO) {
                     val url = buildUrl(mirror, id, page, ext)
-                    if (probe(url)) PageRef(page ?: 1, url, mirror) else null
+                    if (probe(url)) winner.trySend(PageRef(page ?: 1, url, mirror))
                 }
-            }.awaitAll().firstOrNull { it != null }
-        }
+            }
 
-        if (result != null) preferred.compareAndSet(null, result.mirror)
-        return result
+            val first = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) { winner.receive() }
+            jobs.forEach { it.cancel() }
+            winner.close()
+
+            first?.let { preferred.compareAndSet(null, it.mirror) }
+            first
+        }
     }
 
     /**
