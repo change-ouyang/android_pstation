@@ -128,12 +128,15 @@ buildConfigField("String", "MIRRORS",
 - [x] 单张保存 / 全部保存到 `Pictures/PStation`
 - [x] Android 10+ 免存储权限；9 及以下走公共目录 + MediaScanner
 - [x] 复制 pixiv 链接回到 App 自动填框
-- [x] `pstation://82775556` 与 `pixiv.net/artworks/*` 深链唤起
+- [x] `pstation://82775556` / `pstation://open?id=…` 深链唤起（pixiv 网页链接走剪贴板识别，不抢 https intent）
 - [x] 最近 30 条查询历史
+- [x] 首页显示版本号（`v1.0.N`），一眼看出装的是哪一版
+- [x] `IdParser` / `PixivSource` 单元测试，CI 里跟编译一起跑
 
 ## 6. 待办（P1 / P2）
 
 - [ ] 多 ID 批量队列（WorkManager 前台服务，锁屏也能下）
+- [ ] 升 `targetSdk = 35` 前先做 edge-to-edge insets 改造（35 会强制全屏，现有布局会顶到状态栏下）
 - [ ] 自建反代健康检查 + 测速面板
 - [ ] 收藏夹 / 标签搜索
 - [ ] 长图分块降采样（避免 OOM）
@@ -144,3 +147,25 @@ buildConfigField("String", "MIRRORS",
 `i.pximg.net` 强制校验 `Referer: https://www.pixiv.net/`，缺了就是 403 —— 这就是为什么 `Http.kt` 和 `CoilSetup.kt` 都在统一加头。自己写请求时别忘了。
 
 应用图标/名称避免直接使用 “Pixiv” 商标，商店上架用「P站看图」这类中性名更安全。
+
+**包名不要动。** debug 包是 `com.pstation.app.debug`（release 是 `com.pstation.app`），两者可共存。一旦把 `.debug` 后缀去掉或改 `applicationId`，系统会当成全新应用 —— 已装版本的设置、历史、相册归属全部断掉，而且新包再也覆盖不了旧包。这条是 `android_network` 用血换来的：他们更名「流量消耗器」时特意保住包名 `com.ouyang.speedcheck` 不动。
+
+**批量保存时别切后台太久。** 下载跑在 `viewModelScope` 里，几个页面没问题；一次 30 张超大图时若息屏/切后台，运营商网络在 Doze 下会被限流，可能出现部分失败（失败会明确提示，重进前台重试即可）。彻底解决要上 WorkManager 前台服务，见待办第 1 条。
+
+## 8. 踩坑对照表（来自 `android_network`）
+
+同一台机器、同一套 CI、同一个出包链路踩过的坑，逐条在本项目上核对并处理：
+
+| android_network 的坑 | 症状 | 在 android_pstation 的处理 |
+|---|---|---|
+| CI 每次构建随机生成 debug keystore | 新包装不上，只能卸载重装 | `debug.keystore` 入库 + `signingConfigs.debug` 固定；两次构建证书指纹相同（`428adae5…4a24`） |
+| `versionCode` 写死不递增 | 分不清新旧，系统拒绝降级 | `versionCode = github.run_number`，`versionName = 1.0.N` |
+| 系统栏配色没显式声明 | 深色底 + 深色图标，状态栏看不见 | `values` / `-v23` / `-v27` 三层主题钉死 `#0E1116`，`windowLightStatusBar`、`windowLightNavigationBar` 全为 `false` |
+| 改包名 = 换应用 | 覆盖升级失败 | `.debug` 后缀保持不动，README 单独立了警告 |
+| Android 9+ 默认禁明文 http | 自定义 http 节点直接失败 | 全链路 https，Manifest 显式 `usesCleartextTraffic="false"` |
+| 产物一律叫 `app-debug.apk` | 下载下来分不清版本 | CI 改名为 `PStation-1.0.N.apk`，artifact 名也带版本 |
+| 界面不显示版本号 | 用户说不清装的是哪版 | 首页副标题直接渲染 `BuildConfig.VERSION_NAME` |
+| 返回键穿透浮层 | 预览中按返回直接退出 App | `BackHandler` 只关预览层（放在 `MainScreen`，预览环境不会误触发） |
+| 长屏/导航栏压住底部按钮 | 底部操作被系统栏遮住 | `Scaffold` 的 `innerPadding` 已含 `systemBars`，内容统一吃 `padding(inner)` |
+| 修完的坑没有回归测试 | 同类问题反复出现 | 新增 `IdParserTest` / `PixivSourceTest`，CI 每次 `testDebugUnitTest` |
+| WebView 后台被冻结需要前台服务 | 测速数字停住 | 本项目下载是短任务，不做前台服务；已知限制写进上面「注意」 |

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#0E1116</color>
+    <!-- 与 Compose 主题的 background 保持一致，系统栏不跳色 -->
+    <color name="ps_bg">#0E1116</color>
 </resources>

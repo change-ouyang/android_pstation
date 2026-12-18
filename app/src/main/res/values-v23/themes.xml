@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 23+ 才能单独控制状态栏图标明暗：false = 浅色图标，配深底看得清 -->
+    <style name="Theme.PStation" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ps_bg</item>
+        <item name="android:colorPrimaryDark">@color/ps_bg</item>
+        <item name="android:statusBarColor">@color/ps_bg</item>
+        <item name="android:navigationBarColor">@color/ps_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

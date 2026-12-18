@@ -72,12 +72,12 @@ jobs:
             *) echo "unexpected gradle $V, AGP 8.4.2 needs 8.6+"; exit 1 ;;
           esac
 
-      - name: Assemble debug
+      - name: Unit test & assemble debug
         run: |
           if [ -x ./gradlew ]; then
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
           fi
 
       # 把签名指纹和版本号打到日志里，方便核对「这次能不能覆盖上次那个包」
@@ -97,11 +97,18 @@ jobs:
             "$AAPT2" dump badging "$APK" | head -n2 || true
           fi
 
+      # 产物名带版本号，别再叫 app-debug.apk —— 下载下来分不清装的是哪一版
+      - name: Name APK with version
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk "out/PStation-1.0.${CI_RUN_NUMBER}.apk"
+          ls -l out
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: PStation-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: PStation-1.0.${{ github.run_number }}
+          path: out/*.apk
           if-no-files-found: error
           retention-days: 30
 

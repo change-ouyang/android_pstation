@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!--
+      android_network 踩过的坑：状态栏/导航栏没显式配色时，真机上会出现
+      「深色底色 + 深色系统图标」看不清。这里把三根系统栏都钉成应用底色，
+      图标颜色在 values-v23 / values-v27 里显式声明为白色。
+    -->
     <style name="Theme.PStation" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:windowBackground">@color/ps_bg</item>
+        <item name="android:colorPrimaryDark">@color/ps_bg</item>
+        <item name="android:statusBarColor">@color/ps_bg</item>
+        <item name="android:navigationBarColor">@color/ps_bg</item>
     </style>
 </resources>

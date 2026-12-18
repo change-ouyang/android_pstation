@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.pstation.app.BuildConfig
 import kotlinx.coroutines.launch
 import com.pstation.app.PixivViewModel
 import com.pstation.app.UiState
@@ -206,7 +207,7 @@ private fun Header() {
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-            text = "作品 ID → 高清原图 · 三镜像自动切换 · 免登录",
+            text = "作品 ID → 高清原图 · 三镜像自动切换 · v${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
