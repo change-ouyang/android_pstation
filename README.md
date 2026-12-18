@@ -28,8 +28,12 @@ pstation-android/
    ├─ build.gradle.kts            Compose / OkHttp / Coil
    └─ src/main/
       ├─ AndroidManifest.xml
-      ├─ res/values/strings.xml, themes.xml, drawable/ic_launcher.xml
+      ├─ res/values/{strings,themes,colors}.xml
+      ├─ res/drawable/ic_launcher.xml + ic_launcher_foreground.xml
+      ├─ res/mipmap-anydpi-v26/ic_launcher.xml（自适应图标）
+      ├─ res/mipmap-mdpi/ic_launcher.xml（API 24-25 兜底）
       └─ java/com/pstation/app/
+         ├─ PStationApp.kt                 Application + Coil 全局 ImageLoader
          ├─ MainActivity.kt               入口；剪贴板/深链识别
          ├─ PixivViewModel.kt             状态机：解析、探测、保存
          ├─ data/Http.kt                  OkHttp + Referer/UA 统一注入
@@ -62,6 +66,11 @@ git push -u origin main
 - 想同时出正式包：在 **Settings → Secrets and variables → Actions** 配好
   `KEYSTORE_BASE64`（`base64 -w0 keystore.jks` 的结果）、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`，
   然后手动触发 workflow 并把 `release` 勾上
+
+> CI 里为什么写死 Gradle 8.7：`ubuntu-latest` 镜像自带 Gradle 9.x，而 AGP 8.4.2 + Kotlin 1.9.24
+> 在 Gradle 9 上会在配置阶段就失败。workflow 用 `gradle/actions/setup-gradle@v4` 显式装 8.7，
+> 还有一步 `Guard gradle version` 兜底，版本不对会当场报错，方便一眼定位。
+> 以后要升 AGP，先把这里一起升。
 
 ### 本机构建（可选）
 
