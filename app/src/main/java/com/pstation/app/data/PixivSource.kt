@@ -9,6 +9,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
@@ -36,6 +37,11 @@ object PixivSource {
 
     /** 整轮解析硬超时 */
     private const val RESOLVE_TIMEOUT_MS = 12_000L
+
+    /** 同一 id + 格式的结果缓存：60 秒内再次解析直接复用，不再打网络 */
+    private const val CACHE_TTL_MS = 60_000L
+    private data class CachedPages(val at: Long, val pages: List<PageRef>)
+    private val pageCache = ConcurrentHashMap<String, CachedPages>()
 
     fun buildUrl(mirror: String, id: Long, page: Int?, ext: String): String {
         val base = mirror.trimEnd('/')
@@ -117,17 +123,33 @@ object PixivSource {
         max: Int = 30,
         pageCount: Int = 0,
     ): List<PageRef> = coroutineScope {
+        val cacheKey = "$id-$ext"
+        pageCache[cacheKey]?.let { cached ->
+            if (System.currentTimeMillis() - cached.at < CACHE_TTL_MS) {
+                return@coroutineScope cached.pages
+            }
+            pageCache.remove(cacheKey)
+        }
+
         val limit = (pageCount.takeIf { it > 0 } ?: max).coerceIn(1, max)
 
         val hits = (1..limit).map { n ->
             async(Dispatchers.IO) { resolve(id, n, ext) }
         }.awaitAll().filterNotNull().sortedBy { it.page }
 
-        if (hits.isEmpty()) {
+        val result = if (hits.isEmpty()) {
             // 少数作品的单图地址不带 -1，回退到无页码形式
             listOfNotNull(resolve(id, null, ext))
         } else {
             hits
         }
+
+        if (result.isNotEmpty()) {
+            pageCache[cacheKey] = CachedPages(System.currentTimeMillis(), result)
+        }
+        result
     }
+
+    /** 清空解析缓存（换格式后想强制重新探测时可调） */
+    fun clearCache() = pageCache.clear()
 }

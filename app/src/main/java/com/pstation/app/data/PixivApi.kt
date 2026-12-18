@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 /**
  * pixiv 官方作品接口（只读）。
@@ -17,7 +18,10 @@ object PixivApi {
     suspend fun illust(id: Long, apiHost: String = "https://www.pixiv.net"): IllustInfo? =
         withContext(Dispatchers.IO) {
             runCatching {
-                Http.client.newCall(Http.apiRequest("$apiHost/ajax/illust/$id")).execute().use { r ->
+                val call = Http.client.newCall(Http.apiRequest("$apiHost/ajax/illust/$id"))
+                // 国内直连 pixiv.net 基本是超时，别让它拖住整个解析：5 秒拿不到就算了
+                call.timeout().timeout(5, TimeUnit.SECONDS)
+                call.execute().use { r ->
                     if (!r.isSuccessful) return@use null
                     val raw = r.body?.string().orEmpty()
                     if (raw.isBlank()) return@use null
