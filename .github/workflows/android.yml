@@ -5,6 +5,10 @@ on:
   # （Actions 页面 Run workflow，或 POST .../actions/workflows/android.yml/dispatches）
   workflow_dispatch:
     inputs:
+      publish:
+        description: "构建完是否发布到 Releases（关掉=只验证能编译，不出包）"
+        type: boolean
+        default: true
       release:
         description: "同时构建 release（需先配置签名 secrets）"
         type: boolean
@@ -153,7 +157,8 @@ jobs:
   publish:
     name: publishRelease
     needs: build
-    if: github.event_name != 'pull_request'
+    # 只有手动触发且勾了 publish 才发版；平时只验证编译
+    if: ${{ inputs.publish }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

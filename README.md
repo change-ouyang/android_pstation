@@ -14,7 +14,13 @@ pixiv **作品 ID** → 能预览、能存相册的原图。免登录、无后�
 
 ## 构建
 
-**push 不会自动打包**，代码先攒着；要出包时手动触发（Actions 页面 Run workflow）：
+**push 不会自动打包**，代码先攒着；要出包时手动触发（Actions → Run workflow）：
+
+| 输入项 | 作用 |
+|---|---|
+| `publish` 开 | 构建完发 Release（正常出包） |
+| `publish` 关 | 只编译验证，不发版 |
+| `release` 开 | 额外构建 release 包（需配签名 secrets） |
 
 - Artifact：`PStation-1.0.N.apk`（保留 30 天）
 - Release：发布同名 APK，只保留最新一版
