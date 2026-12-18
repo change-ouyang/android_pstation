@@ -126,15 +126,43 @@
   }
   .empty .hint{font-size:12.5px; color:var(--muted)}
   .empty .hint2{font-size:11px; color:#6f8092}
-  /* 历史记录常驻横条 */
-  .history{display:flex; align-items:center; gap:8px; margin-top:10px; min-height:26px}
-  .history .hlabel{font-size:10.5px; color:var(--muted); flex:0 0 auto}
-  .hchips{display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; flex:1; min-width:0}
-  .hchips::-webkit-scrollbar{display:none}
-  .hchips span{
-    flex:0 0 auto; font-size:11.5px; padding:4px 10px; border-radius:999px;
-    border:1px solid var(--outline); color:var(--muted); cursor:pointer; white-space:nowrap;
+  /* 标题行 + 历史按钮 */
+  .header{display:flex; align-items:flex-start; justify-content:space-between; gap:8px}
+  .histbtn{
+    background:transparent; border:0; color:var(--primary); font-family:inherit;
+    font-size:12.5px; padding:6px 6px 6px 12px; cursor:pointer; flex:0 0 auto;
   }
+
+  /* 历史记录弹窗 */
+  .modal{
+    position:absolute; inset:0; background:rgba(0,0,0,.66); z-index:20;
+    display:none; align-items:center; justify-content:center; padding:22px;
+  }
+  .modal.on{display:flex}
+  .sheet{
+    width:100%; max-height:72%; background:var(--surface2); border-radius:16px;
+    padding:15px 14px 12px; display:flex; flex-direction:column; gap:10px;
+    box-shadow:0 20px 50px rgba(0,0,0,.5);
+  }
+  .sheet h4{margin:0; font-size:14px}
+  .histlist{overflow:auto; display:flex; flex-direction:column; min-height:60px}
+  .histrow{
+    display:flex; align-items:center; gap:6px; padding:9px 2px;
+    border-bottom:1px solid rgba(255,255,255,.06);
+  }
+  .histrow span{flex:1; font-size:13px; cursor:pointer}
+  .histrow .del{
+    width:28px; height:28px; border-radius:14px; border:0; background:transparent;
+    color:var(--muted); font-size:12px; cursor:pointer; font-family:inherit;
+  }
+  .histrow .del:hover{background:rgba(255,255,255,.08)}
+  .histfoot{display:flex; justify-content:space-between; align-items:center; gap:8px}
+  .ghost{
+    background:transparent; border:1px solid var(--outline); color:var(--muted);
+    border-radius:18px; padding:7px 14px; font-size:12.5px; cursor:pointer; font-family:inherit;
+  }
+  .btn.small{width:auto; margin-top:0; padding:7px 18px; font-size:12.5px; border-radius:18px}
+  .histempty{padding:16px 2px; color:#7b8b9c; font-size:12px}
 
   .bottom{padding-top:11px; flex:0 0 auto}
 
@@ -218,9 +246,12 @@
     </div>
 
     <div class="content">
-      <div>
-        <p class="title">P站看图</p>
-        <p class="subtitle">作品 ID → 高清原图 · 三镜像自动切换 · 免登录</p>
+      <div class="header">
+        <div>
+          <p class="title">P站看图</p>
+          <p class="subtitle">作品 ID → 高清原图 · 三镜像自动切换 · v1.0.15</p>
+        </div>
+        <button class="histbtn" id="openHistory">历史</button>
       </div>
 
       <div class="field filled" id="field">
@@ -237,11 +268,6 @@
 
       <button class="btn" id="parse">解析并预览</button>
 
-      <div class="history">
-        <span class="hlabel">历史</span>
-        <div class="hchips" id="recent"></div>
-      </div>
-
       <div class="card" id="card">
         <h2 id="cardTitle">フブキちゃん</h2>
         <p class="meta" id="cardMeta">霜風 · 1 页 · 2020-07-05</p>
@@ -257,6 +283,17 @@
 
       <div class="bottom">
         <button class="btn" id="saveAll">全部保存（6 张）</button>
+      </div>
+    </div>
+
+    <div class="modal" id="histModal">
+      <div class="sheet">
+        <h4>历史记录</h4>
+        <div class="histlist" id="histList"></div>
+        <div class="histfoot">
+          <button class="ghost" id="clearAll">全部清除</button>
+          <button class="btn small" id="closeHist">关闭</button>
+        </div>
       </div>
     </div>
 
@@ -282,6 +319,7 @@
 <script>
 (function () {
   const SAMPLES = [82775556, 80000000, 81000000, 87000000, 88000000, 89000000];
+  let histIds = SAMPLES.slice(0, 6).map(String);
   const grid = document.getElementById('grid');
   const empty = document.getElementById('empty');
   const card = document.getElementById('card');
@@ -369,10 +407,12 @@
     if (hits.length) {
       render(hits);
       setCard(id, hits.length);
+      rememberId(id);
       toast(`探到 ${hits.length} 页`);
     } else if (single) {
       render([single]);
       setCard(id, 1);
+      rememberId(id);
       toast('单图');
     } else {
       setIdle();
@@ -453,14 +493,47 @@
     });
   });
 
-  document.getElementById('recent').innerHTML =
-    SAMPLES.slice(0, 6).map(id => `<span data-id="${id}">${id}</span>`).join('');
-  document.querySelectorAll('#recent span').forEach(s => {
-    s.onclick = () => {
-      // 只回显到输入框，搜索交给「解析并预览」
-      input.value = s.dataset.id;
-      field.classList.add('filled');
-    };
+  // ---- 历史记录弹窗：单条删除 / 全部清除 / 点条目回显 ----
+  const histModal = document.getElementById('histModal');
+  const histList = document.getElementById('histList');
+
+  function rememberId(id) {
+    const s = String(id);
+    if (!histIds.includes(s)) {
+      histIds.unshift(s);
+      histIds = histIds.slice(0, 30);
+    }
+  }
+
+  function renderHist() {
+    histList.innerHTML = histIds.length
+      ? histIds.map(id =>
+          `<div class="histrow"><span data-id="${id}">${id}</span><button class="del" data-del="${id}">✕</button></div>`
+        ).join('')
+      : '<div class="histempty">还没有搜索记录</div>';
+
+    histList.querySelectorAll('span[data-id]').forEach(s => {
+      s.onclick = () => {
+        // 只回显到输入框，搜索交给「解析并预览」
+        input.value = s.dataset.id;
+        field.classList.add('filled');
+        histModal.classList.remove('on');
+      };
+    });
+
+    histList.querySelectorAll('button[data-del]').forEach(b => {
+      b.onclick = () => {
+        histIds = histIds.filter(x => x !== b.dataset.del);
+        renderHist();
+      };
+    });
+  }
+
+  document.getElementById('openHistory').onclick = () => { renderHist(); histModal.classList.add('on'); };
+  document.getElementById('closeHist').onclick = () => histModal.classList.remove('on');
+  document.getElementById('clearAll').onclick = () => { histIds = []; renderHist(); };
+  histModal.addEventListener('click', e => {
+    if (e.target === histModal) histModal.classList.remove('on');
   });
 
   // 初始：结果页（支持 #empty / #viewer 直接落地对应状态，方便截图和分享）
@@ -470,6 +543,10 @@
   } else if (hash === 'viewer') {
     render(SAMPLES.map(id => `https://pixiv.re/${id}.jpg`));
     openViewer(1);
+  } else if (hash === 'history') {
+    render(SAMPLES.map(id => `https://pixiv.re/${id}.jpg`));
+    renderHist();
+    histModal.classList.add('on');
   } else {
     render(SAMPLES.map(id => `https://pixiv.re/${id}.jpg`));
   }
