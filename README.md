@@ -1,4 +1,4 @@
-# pstation-android · P站看图
+# android_pstation · P站看图
 
 把 **pixiv 作品 ID** 变成 **可预览、可保存的原图**。核心逻辑就是一句话：
 
@@ -14,7 +14,7 @@ https://pixiv.re/{id}-{n}.{ext}      # 多图第 n 张，n 从 1 开始
 ## 1. 目录结构
 
 ```
-pstation-android/
+android_pstation/
 ├─ settings.gradle.kts            Gradle 工程入口
 ├─ build.gradle.kts               插件版本（AGP 8.4.2 / Kotlin 1.9.24）
 ├─ gradle.properties
@@ -67,7 +67,7 @@ pstation-android/
 推进仓库即可，不用本机装任何东西：
 
 ```bash
-cd E:\AI_Agent\pstation-android
+cd E:\AI_Agent\android_pstation
 git init -b main
 git add .
 git commit -m "feat: P站看图 android"

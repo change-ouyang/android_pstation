@@ -1,6 +1,6 @@
 # 一键出 debug APK
 $ErrorActionPreference = "Stop"
-$root = "E:\AI_Agent\pstation-android"
+$root = "E:\AI_Agent\android_pstation"
 $tc   = "E:\AI_Agent\.toolchain"
 
 $jdk = Get-ChildItem $tc -Directory -Filter "jdk-17*" -ErrorAction SilentlyContinue | Select-Object -First 1

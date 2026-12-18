@@ -1,4 +1,4 @@
-# 搭建 pstation-android 的构建工具链（JDK17 + Gradle 8.7 + Android SDK 34）
+# 搭建 android_pstation 的构建工具链（JDK17 + Gradle 8.7 + Android SDK 34）
 $ErrorActionPreference = "Stop"
 $tc   = "E:\AI_Agent\.toolchain"
 $sdk  = "$tc\android-sdk"
