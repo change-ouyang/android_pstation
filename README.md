@@ -2,12 +2,10 @@
 
 pixiv **作品 ID** → 能预览、能存相册的原图。免登录、无后端。
 
-![结果页](docs/shot-result.png)
-
 ## 使用
 
-1. 下载最新 APK：[Releases](https://github.com/change-ouyang/android_pstation/releases)（私有仓库，需登录 GitHub）
-2. 输入 `82775556`，或粘贴 `artworks/82775556` 这类链接；**被打散的数字也认**：`153猫305娘913` → `153305913`，`🎉ID:82775556🎉`、全角 `８２７７５５５６` 都能解析
+1. 下载最新 APK：[Releases](https://github.com/change-ouyang/android_pstation/releases)（公开仓库，直接下载）
+2. 填作品 ID，或粘贴 pixiv 作品链接；被汉字 / 表情 / 标点打散的数字会自动拼回，全角数字同样能认
 3. 选格式 → 解析 → 点图看大图 → 保存到相册 `Pictures/PStation`
 
 多图的页数自动探测；三个公共镜像 `pixiv.re` / `pixiv.cat` / `pixiv.nl` 并发探测，谁先出图用谁，命中后记忆。
@@ -20,11 +18,11 @@ pixiv **作品 ID** → 能预览、能存相册的原图。免登录、无后�
 |---|---|
 | `publish` 开 | 构建完发 Release（正常出包） |
 | `publish` 关 | 只编译验证，不发版 |
-| `release` 开 | 额外构建 release 包（需配签名 secrets） |
+| `release` 开 | 额外构建 release 包（需先配好签名文件） |
 
 - Artifact：`PStation-1.0.N.apk`（保留 30 天）
 - Release：发布同名 APK，只保留最新一版
-- 版本号 = run number；签名用仓库内的 `debug.keystore`，可直接覆盖安装
+- 版本号 = run number；用仓库内固定签名，可直接覆盖安装
 
 ## 改镜像
 

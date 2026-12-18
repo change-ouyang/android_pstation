@@ -269,9 +269,9 @@
       <button class="btn" id="parse">解析并预览</button>
 
       <div class="card" id="card">
-        <h2 id="cardTitle">フブキちゃん</h2>
-        <p class="meta" id="cardMeta">霜風 · 1 页 · 2020-07-05</p>
-        <p class="tags" id="cardTags">#フブキ #白上フブキ #ホロライブ #Vtuber</p>
+        <h2 id="cardTitle">示例作品</h2>
+        <p class="meta" id="cardMeta">示例作者 · 1 页 · 2020-01-01</p>
+        <p class="tags" id="cardTags">#示例标签 #演示用</p>
       </div>
 
       <div class="grid" id="grid"></div>
@@ -422,7 +422,7 @@
 
   function setCard(id, count) {
     const known = {
-      '82775556': ['フブキちゃん', '智瀬といろ', '2020-07-05', '#フブキ  #白上フブキ  #ホロライブ  #Vtuber'],
+      '82775556': ['示例作品', '示例作者', '2020-01-01', '#示例标签  #演示用'],
     };
     const k = known[id];
     document.getElementById('cardTitle').textContent = k ? k[0] : `作品 #${id}`;
