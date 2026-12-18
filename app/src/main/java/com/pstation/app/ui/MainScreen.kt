@@ -443,7 +443,7 @@ private fun EmptyState(
             modifier = Modifier.padding(top = 24.dp),
         ) {
             Text(
-                text = if (state.loading) "正在探测镜像…" else "输入作品ID，立刻拿到原图",
+                text = if (state.loading) "正在解析…" else "输入作品ID，立刻拿到原图",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
