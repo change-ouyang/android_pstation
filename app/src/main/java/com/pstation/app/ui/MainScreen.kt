@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -117,10 +118,7 @@ fun MainScreen(vm: PixivViewModel) {
             onQuery = vm::query,
             onSaveAll = vm::saveAll,
             onSaveOne = vm::saveOne,
-            onHistoryClick = { id ->
-                vm.onInput(id.toString())
-                vm.query()
-            },
+            onHistoryClick = { id -> vm.onInput(id.toString()) },
         )
     }
 
@@ -156,7 +154,7 @@ fun MainScreenContent(
             Spacer(Modifier.height(10.dp))
             Header()
             Spacer(Modifier.height(14.dp))
-            InputBlock(state, actions.onInput, actions.onExt)
+            InputBlock(state, actions.onInput, actions.onExt, actions.onQuery)
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = actions.onQuery,
@@ -172,6 +170,11 @@ fun MainScreenContent(
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(if (state.loading) "解析中…" else "解析并预览")
+            }
+
+            if (state.history.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                HistoryRow(state.history, actions.onHistoryClick)
             }
 
             state.illust?.let { info ->
@@ -219,6 +222,7 @@ private fun InputBlock(
     state: UiState,
     onInput: (String) -> Unit,
     onExt: (String) -> Unit,
+    onQuery: () -> Unit,
 ) {
     OutlinedTextField(
         value = state.input,
@@ -227,9 +231,14 @@ private fun InputBlock(
         singleLine = true,
         label = { Text("请输入id") },
         trailingIcon = {
-            if (state.input.isNotEmpty()) {
-                IconButton(onClick = { onInput("") }) {
-                    Icon(Icons.Default.Clear, contentDescription = "清空")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state.input.isNotEmpty()) {
+                    IconButton(onClick = { onInput("") }) {
+                        Icon(Icons.Default.Clear, contentDescription = "清空")
+                    }
+                }
+                IconButton(onClick = onQuery, enabled = !state.loading) {
+                    Icon(Icons.Default.Search, contentDescription = "搜索")
                 }
             }
         },
@@ -295,7 +304,7 @@ private fun ColumnScope.Body(
     onOpen: (Int) -> Unit,
 ) {
     if (state.pages.isEmpty()) {
-        EmptyState(state, actions.onHistoryClick, Modifier.weight(1f))
+        EmptyState(state, Modifier.weight(1f))
         return
     }
 
@@ -339,7 +348,6 @@ private fun ColumnScope.Body(
 @Composable
 private fun EmptyState(
     state: UiState,
-    onHistoryClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -352,22 +360,29 @@ private fun EmptyState(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            if (state.history.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "最近查过",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        }
+    }
+}
+
+/** 常驻的历史记录条：点一下把 id 回显到输入框，搜索交给输入框后面的放大镜 */
+@Composable
+private fun HistoryRow(history: List<Long>, onPick: (Long) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = "历史",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(8.dp))
+        LazyRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(history) { id ->
+                AssistChip(
+                    onClick = { onPick(id) },
+                    label = { Text(id.toString()) },
                 )
-                Spacer(Modifier.height(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(state.history.take(12)) { id ->
-                        AssistChip(
-                            onClick = { onHistoryClick(id) },
-                            label = { Text(id.toString()) },
-                        )
-                    }
-                }
             }
         }
     }
