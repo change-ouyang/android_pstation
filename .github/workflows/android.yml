@@ -146,3 +146,58 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
           retention-days: 30
+
+  # ------------------------------------------------------------------
+  # 发不到 Releases 的话，产物只能躺在 Artifact 里：要登录才能下、90 天过期。
+  # 这里每个非 PR 的构建都开一个 Release，并额外放一份固定名 PStation-latest.apk，
+  # 让 releases/latest/download/PStation-latest.apk 这条直链永远有效。
+  # ------------------------------------------------------------------
+  publish:
+    name: publishRelease
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download built APK
+        uses: actions/download-artifact@v4
+        with:
+          pattern: PStation-1.0.*
+          path: apk
+          merge-multiple: true
+
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: 1.0.${{ github.run_number }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -e
+          ls -l apk
+          SRC=$(ls apk/*.apk | head -n1)
+          VERSIONED="PStation-${VERSION}.apk"
+          LATEST="PStation-latest.apk"
+          cp "$SRC" "$VERSIONED"
+          cp "$SRC" "$LATEST"
+
+          tag="v${VERSION}"
+          notes="Android 安装包（debug 侧载，固定签名 428adae5…4a24）
+
+          - 版本：${VERSION}（versionCode 跟随 CI run number）
+          - 源码提交：${COMMIT_SHA}
+          - 直链：releases/latest/download/PStation-latest.apk 永远指向最新一版
+
+          首次从早期随机签名的包装上来时需卸载一次，此后每次都能直接覆盖安装。"
+
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$VERSIONED" "$LATEST" --clobber
+          else
+            gh release create "$tag" "$VERSIONED" "$LATEST" \
+              --target "$COMMIT_SHA" \
+              --title "P站看图 ${VERSION}" \
+              --notes "$notes"
+          fi
+          gh release edit "$tag" --latest || true

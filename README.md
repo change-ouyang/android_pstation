@@ -62,10 +62,20 @@ android_pstation/
 ![空态](docs/shot-empty.png)
 ![全屏预览](docs/shot-viewer.png)
 
-## 3. 构建（GitHub Actions，推荐）
+## 3. 构建 & 分发（GitHub Actions，推荐）
 
 仓库：**https://github.com/change-ouyang/android_pstation**（私有）
-Actions 页：https://github.com/change-ouyang/android_pstation/actions
+Releases：https://github.com/change-ouyang/android_pstation/releases
+Actions：https://github.com/change-ouyang/android_pstation/actions
+
+每次 push 到 `main`（PR 除外）：
+
+- `build` job 出 `PStation-1.0.N.apk`（artifact，保留 30 天）
+- `publish` job 自动开一个 `v1.0.N` Release，放两份资产：
+  - `PStation-1.0.N.apk` —— 版本化存档，回滚方便
+  - `PStation-latest.apk` —— 固定名，`releases/latest/download/PStation-latest.apk` 永远指向最新一版
+
+> 仓库是私有的，Release 下载需要登录 GitHub 账号（手机浏览器登录一次即可）。想要匿名直链就把仓库改成 public。
 
 换机器或新建仓库时：
 
