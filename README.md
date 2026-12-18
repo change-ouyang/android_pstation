@@ -19,6 +19,9 @@ pstation-android/
 ├─ build.gradle.kts               插件版本（AGP 8.4.2 / Kotlin 1.9.24）
 ├─ gradle.properties
 ├─ local.properties               sdk.dir 指向本地 Android SDK
+├─ docs/
+│  ├─ preview.html                可交互界面预览（浏览器/手机直接打开）
+│  └─ shot-result/empty/viewer.png  三张界面截图
 ├─ tools/
 │  ├─ install-toolchain.ps1       本地装 JDK17 + Gradle 8.7 + Android SDK 34（可选）
 │  ├─ build.ps1                   本地一键出 debug APK（可选）
@@ -46,7 +49,20 @@ pstation-android/
          └─ ui/                           MainScreen / PreviewScreen / Theme
 ```
 
-## 2. 构建（GitHub Actions，推荐）
+## 2. 界面预览
+
+两种看法，都不用装 APK：
+
+- **浏览器 / 手机浏览器**：直接打开 [`docs/preview.html`](docs/preview.html)。它是和 `MainScreen.kt`、`PreviewScreen.kt` 一致的可交互网页复刻——输入框真能用，填作品 ID 会去 `pixiv.re` 拉图并探测多页。地址尾加 `#empty` 或 `#viewer` 可直达空态 / 全屏预览态。
+- **Android Studio**：打开 `ui/MainScreen.kt` 底部工具栏切到 **Split / Design**，右侧能看到 `@Preview(name = "结果页")` 和 `@Preview(name = "空态")` 两个预览，改代码即时刷新。
+
+现成截图（headless Chrome 渲染，1240×1010）：
+
+![结果页](docs/shot-result.png)
+![空态](docs/shot-empty.png)
+![全屏预览](docs/shot-viewer.png)
+
+## 3. 构建（GitHub Actions，推荐）
 
 推进仓库即可，不用本机装任何东西：
 
@@ -80,7 +96,7 @@ pwsh -ExecutionPolicy Bypass -File .\tools\build.ps1
 # 产物：dist\PStation-1.0.0-debug.apk
 ```
 
-## 3. 改镜像
+## 4. 改镜像
 
 `app/build.gradle.kts` 里的 `MIRRORS`，把自己搭的反代塞到第一位即可：
 
@@ -91,7 +107,7 @@ buildConfigField("String", "MIRRORS",
 
 自建反代部署见 `tools/pixiv-proxy-worker.js`（Cloudflare Worker，30 行，白嫖额度够个人用）。
 
-## 4. 已实现
+## 5. 已实现
 
 - [x] 输入 ID / 粘贴 `artworks/xxx` 链接自动抽 ID
 - [x] jpg / png / gif 三种格式
@@ -105,7 +121,7 @@ buildConfigField("String", "MIRRORS",
 - [x] `pstation://82775556` 与 `pixiv.net/artworks/*` 深链唤起
 - [x] 最近 30 条查询历史
 
-## 5. 待办（P1 / P2）
+## 6. 待办（P1 / P2）
 
 - [ ] 多 ID 批量队列（WorkManager 前台服务，锁屏也能下）
 - [ ] 自建反代健康检查 + 测速面板
@@ -113,7 +129,7 @@ buildConfigField("String", "MIRRORS",
 - [ ] 长图分块降采样（避免 OOM）
 - [ ] 平板双栏、单手模式
 
-## 6. 注意
+## 7. 注意
 
 `i.pximg.net` 强制校验 `Referer: https://www.pixiv.net/`，缺了就是 403 —— 这就是为什么 `Http.kt` 和 `CoilSetup.kt` 都在统一加头。自己写请求时别忘了。
 

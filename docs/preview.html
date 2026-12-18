@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>P站看图 · 界面预览</title>
+<style>
+  :root{
+    --bg:#0E1116; --surface:#141A21; --surface2:#1F2833; --surface3:#182029;
+    --primary:#7CC0FF; --on:#E6EDF3; --muted:#AEBBC9; --outline:#3A4552;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; min-height:100%}
+  body{
+    background:radial-gradient(1100px 720px at 50% -12%, #18232e 0%, #0a0e12 62%, #06090c 100%);
+    color:var(--on);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC","Microsoft YaHei",sans-serif;
+    display:flex; align-items:center; justify-content:center; gap:54px;
+    padding:44px 28px; flex-wrap:wrap;
+  }
+
+  /* ---------- 左侧说明 ---------- */
+  .notes{max-width:340px; display:flex; flex-direction:column; gap:17px}
+  .notes h1{font-size:22px; margin:0; letter-spacing:.3px}
+  .notes h1 span{color:var(--primary)}
+  .notes p{margin:0; font-size:13px; line-height:1.65; color:var(--muted)}
+  .notes ul{margin:0; padding-left:16px; font-size:12.5px; line-height:1.85; color:var(--muted)}
+  .notes code{background:rgba(124,192,255,.1); color:#b8dcff; padding:1px 5px; border-radius:4px; font-size:11.5px}
+  .tabs{display:flex; gap:8px; flex-wrap:wrap}
+  .tabs button{
+    background:transparent; border:1px solid var(--outline); color:var(--muted);
+    padding:7px 13px; border-radius:999px; font-size:12.5px; cursor:pointer;
+  }
+  .tabs button.on{background:#123650; border-color:#2f6f9e; color:var(--primary)}
+
+  /* ---------- 手机框 ---------- */
+  .phone{
+    position:relative; width:392px; height:846px; padding:9px; flex:0 0 auto;
+    background:#05080b; border-radius:46px;
+    box-shadow:0 44px 96px rgba(0,0,0,.7), 0 0 0 1px #2a323c, 0 0 0 9px #0b0f13;
+  }
+  .screen{
+    position:relative; width:100%; height:100%; border-radius:38px; overflow:hidden;
+    background:var(--bg); display:flex; flex-direction:column;
+  }
+  .status{
+    height:42px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+    padding:0 28px; font-size:12px; color:#dbe6f0; letter-spacing:.4px;
+  }
+  .status .dots{display:flex; gap:4px; align-items:center}
+  .status .bar{width:3px; border-radius:2px; background:#dbe6f0}
+  .notch{
+    position:absolute; top:9px; left:50%; transform:translateX(-50%);
+    width:104px; height:26px; background:#05080b; border-radius:0 0 16px 16px; z-index:5;
+  }
+
+  /* ---------- 内容 ---------- */
+  .content{flex:1; display:flex; flex-direction:column; padding:6px 16px 12px; overflow:hidden}
+  .title{font-size:21px; font-weight:600; margin:0}
+  .subtitle{font-size:11.5px; color:var(--muted); margin:3px 0 0}
+
+  .field{
+    margin-top:14px; border:1px solid var(--outline); border-radius:26px;
+    padding:11px 16px; background:#10161e; display:flex; flex-direction:column; gap:1px;
+    position:relative;
+  }
+  .field .label{font-size:10.5px; color:var(--primary); letter-spacing:.2px}
+  .field input{
+    border:0; outline:0; background:transparent; color:var(--on);
+    font-size:14px; font-family:inherit; padding:2px 0 0; width:100%;
+  }
+  .field input::placeholder{color:#68798b}
+  .field .clear{
+    position:absolute; right:10px; top:50%; transform:translateY(-50%);
+    width:26px; height:26px; border-radius:13px; display:none;
+    align-items:center; justify-content:center; color:var(--muted); cursor:pointer;
+  }
+  .field.filled .clear{display:flex}
+
+  .chips{display:flex; gap:8px; margin-top:11px}
+  .chip{
+    padding:6px 17px; border-radius:999px; border:1px solid var(--outline);
+    font-size:12.5px; color:var(--muted); cursor:pointer; user-select:none;
+  }
+  .chip.on{background:#123650; border-color:#2f6f9e; color:var(--primary)}
+
+  .btn{
+    width:100%; border:0; margin-top:13px; padding:14px; border-radius:24px;
+    background:var(--primary); color:#00203a; font-size:14.5px; font-weight:600;
+    font-family:inherit; cursor:pointer;
+  }
+  .btn:disabled{opacity:.45; cursor:default}
+
+  .card{
+    margin-top:13px; background:var(--surface2); border-radius:14px; padding:11px 13px;
+    transition:opacity .18s;
+  }
+  .card h2{margin:0; font-size:14.5px; font-weight:600; line-height:1.35}
+  .card .meta{margin:4px 0 0; font-size:11.5px; color:var(--muted)}
+  .card .tags{margin:6px 0 0; font-size:11.5px; color:var(--primary); line-height:1.6}
+
+  .grid{
+    flex:1; margin-top:13px; display:grid; grid-template-columns:repeat(3,1fr);
+    gap:8px; align-content:start; overflow:auto; scrollbar-width:none;
+  }
+  .grid::-webkit-scrollbar{display:none}
+  .tile{
+    position:relative; aspect-ratio:.72; border-radius:10px; overflow:hidden;
+    background:#1a222c; cursor:pointer;
+  }
+  .tile img{width:100%; height:100%; object-fit:cover; display:block; background:#1a222c}
+  .tile .no{
+    position:absolute; right:5px; bottom:5px; font-size:9.5px; line-height:1;
+    padding:2px 5px; border-radius:4px; background:rgba(0,0,0,.58); color:#fff;
+  }
+  .tile.loading::after{
+    content:""; position:absolute; inset:0;
+    background:linear-gradient(100deg,#161e27 20%,#243040 45%,#161e27 70%);
+    background-size:220% 100%; animation:sh 1.3s linear infinite;
+  }
+  @keyframes sh{to{background-position:-220% 0}}
+
+  .empty{
+    flex:1; display:flex; flex-direction:column; align-items:center;
+    padding-top:34px; gap:6px; text-align:center;
+  }
+  .empty .hint{font-size:12.5px; color:var(--muted)}
+  .empty .hint2{font-size:11px; color:#6f8092}
+  .empty .recent{margin-top:16px; width:100%}
+  .empty .recent .lab{font-size:10.5px; color:var(--muted); margin-bottom:7px; text-align:left}
+  .recentrow{display:flex; gap:6px; flex-wrap:wrap}
+  .recentrow span{
+    font-size:11.5px; padding:5px 11px; border-radius:999px;
+    border:1px solid var(--outline); color:var(--muted); cursor:pointer;
+  }
+
+  .bottom{padding-top:11px; flex:0 0 auto}
+
+  /* ---------- 全屏预览 ---------- */
+  .viewer{position:absolute; inset:0; background:#000; z-index:9; display:none}
+  .viewer.on{display:block}
+  .viewer img{width:100%; height:100%; object-fit:contain; background:#000}
+  .viewer .tools{position:absolute; top:46px; right:12px; display:flex; gap:6px}
+  .iconbtn{
+    width:36px; height:36px; border-radius:18px; background:rgba(255,255,255,.13);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .iconbtn svg{width:17px; height:17px; fill:#fff}
+  .viewer .pager{
+    position:absolute; bottom:26px; left:0; right:0; text-align:center;
+    font-size:11.5px; color:rgba(255,255,255,.85);
+  }
+  .viewer .arrow{
+    position:absolute; top:50%; transform:translateY(-50%);
+    width:44px; height:44px; border-radius:22px; background:rgba(255,255,255,.1);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .viewer .arrow.left{left:8px} .viewer .arrow.right{right:8px}
+  .viewer .arrow svg{width:18px; height:18px; fill:#fff}
+
+  /* ---------- 保存中提示 ---------- */
+  .snack{
+    position:absolute; left:16px; right:16px; bottom:18px; z-index:20;
+    background:#293340; color:#eaf2fb; font-size:12px; padding:11px 14px;
+    border-radius:10px; box-shadow:0 10px 26px rgba(0,0,0,.5);
+    display:none;
+  }
+  .snack.on{display:block; animation:up .22s ease-out}
+  @keyframes up{from{transform:translateY(12px); opacity:0} to{transform:none; opacity:1}}
+
+  @media (max-width:900px){
+    body{padding:20px 14px; gap:24px}
+    .notes{max-width:none; order:2}
+    .phone{transform:scale(.92); transform-origin:top center; margin-bottom:-58px}
+  }
+  @media (max-width:460px){
+    .phone{width:100vw; height:calc(100vh - 90px); padding:5px; border-radius:30px; transform:none; margin:0}
+    .screen{border-radius:26px}
+  }
+</style>
+</head>
+<body>
+
+<aside class="notes">
+  <h1>P站看图 · <span>界面预览</span></h1>
+  <p>这是与 <code>MainScreen.kt</code> / <code>PreviewScreen.kt</code> 一致的可交互网页复刻。输入框是真的能用：填 pixiv 作品 ID，它会直接去 <code>pixiv.re</code> 拉原图并探测多页。</p>
+
+  <div class="tabs">
+    <button data-state="result" class="on">结果页</button>
+    <button data-state="empty">空态</button>
+    <button data-state="viewer">全屏预览</button>
+  </div>
+
+  <ul>
+    <li>色板：背景 <code>#0E1116</code> · 卡片 <code>#1F2833</code> · 主色 <code>#7CC0FF</code></li>
+    <li>网格：<code>GridCells.Adaptive(108.dp)</code>，卡片比例 0.72</li>
+    <li>输入框：Material3 <code>OutlinedTextField</code>，格式用 <code>FilterChip</code></li>
+    <li>按钮：<code>Button</code> 圆角 24dp，保存时变进度态</li>
+    <li>全屏预览：双指缩放 + 左右翻页 + 单张保存</li>
+    <li>点缩略图可放大，点格式 chip 可切换</li>
+  </ul>
+</aside>
+
+<div class="phone" id="phone">
+  <div class="notch"></div>
+  <div class="screen">
+    <div class="status">
+      <span>14:56</span>
+      <span class="dots">
+        <span class="bar" style="height:6px"></span>
+        <span class="bar" style="height:9px"></span>
+        <span class="bar" style="height:12px"></span>
+        <span class="bar" style="height:15px;opacity:.4"></span>
+        <span style="margin-left:6px">76%</span>
+      </span>
+    </div>
+
+    <div class="content">
+      <div>
+        <p class="title">P站看图</p>
+        <p class="subtitle">作品 ID → 高清原图 · 三镜像自动切换 · 免登录</p>
+      </div>
+
+      <div class="field filled" id="field">
+        <span class="label">作品ID / pixiv 链接</span>
+        <input id="input" value="82775556" placeholder="82775556 或 artworks/82775556" autocomplete="off" spellcheck="false">
+        <span class="clear" id="clear">✕</span>
+      </div>
+
+      <div class="chips" id="chips">
+        <span class="chip on" data-ext="jpg">jpg</span>
+        <span class="chip" data-ext="png">png</span>
+        <span class="chip" data-ext="gif">gif</span>
+      </div>
+
+      <button class="btn" id="parse">解析并预览</button>
+
+      <div class="card" id="card">
+        <h2 id="cardTitle">フブキちゃん</h2>
+        <p class="meta" id="cardMeta">霜風 · 1 页 · 2020-07-05</p>
+        <p class="tags" id="cardTags">#フブキ #白上フブキ #ホロライブ #Vtuber</p>
+      </div>
+
+      <div class="grid" id="grid"></div>
+
+      <div class="empty" id="empty" style="display:none">
+        <p class="hint">输入作品ID，立刻拿到原图</p>
+        <p class="hint2">支持 P站链接直接粘贴</p>
+        <div class="recent">
+          <p class="lab">最近查过</p>
+          <div class="recentrow" id="recent"></div>
+        </div>
+      </div>
+
+      <div class="bottom">
+        <button class="btn" id="saveAll">全部保存（6 张）</button>
+      </div>
+    </div>
+
+    <div class="viewer" id="viewer">
+      <img id="viewerImg" alt="">
+      <div class="tools">
+        <div class="iconbtn" title="保存这一张">
+          <svg viewBox="0 0 24 24"><path d="M12 3v10.6l3.6-3.6L17 11.4 12 16.4 7 11.4l1.4-1.4L12 13.6V3h0zM5 18h14v2H5z"/></svg>
+        </div>
+        <div class="iconbtn" id="viewerClose" title="关闭">
+          <svg viewBox="0 0 24 24"><path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7l1.4-1.4L10.6 10.6l6.3-6.3z"/></svg>
+        </div>
+      </div>
+      <div class="arrow left" id="viewerPrev"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8 1.4-1.4L9.8 12l6.6-6.6z"/></svg></div>
+      <div class="arrow right" id="viewerNext"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8-1.4-1.4L14.2 12 7.6 5.4z"/></svg></div>
+      <div class="pager" id="viewerPager">1 / 6</div>
+    </div>
+
+    <div class="snack" id="snack"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const SAMPLES = [82775556, 80000000, 81000000, 87000000, 88000000, 89000000];
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty');
+  const card = document.getElementById('card');
+  const field = document.getElementById('field');
+  const input = document.getElementById('input');
+  const snack = document.getElementById('snack');
+  const viewer = document.getElementById('viewer');
+  const viewerImg = document.getElementById('viewerImg');
+  const viewerPager = document.getElementById('viewerPager');
+
+  let ext = 'jpg';
+  let pages = [];
+  let current = 0;
+
+  function toast(msg) {
+    snack.textContent = msg;
+    snack.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => snack.classList.remove('on'), 2400);
+  }
+
+  function probe(url) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => resolve(url);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  }
+
+  function setIdle() {
+    empty.style.display = 'flex';
+    grid.style.display = 'none';
+    card.style.display = 'none';
+    pages = [];
+    const b = document.getElementById('saveAll');
+    b.textContent = '全部保存（0 张）';
+    b.disabled = true;
+  }
+
+  function render(tiles) {
+    pages = tiles.map(u => u);
+    const saveBtn = document.getElementById('saveAll');
+    saveBtn.disabled = false;
+    saveBtn.textContent = `全部保存（${tiles.length} 张）`;
+    grid.innerHTML = tiles.map((u, i) =>
+      `<div class="tile" data-i="${i}"><img src="${u}" alt="第${i + 1}页" loading="lazy"><span class="no">${i + 1}</span></div>`
+    ).join('');
+    grid.style.display = 'grid';
+    empty.style.display = 'none';
+    card.style.display = 'block';
+    grid.querySelectorAll('.tile').forEach(t => {
+      t.addEventListener('click', () => openViewer(+t.dataset.i));
+    });
+  }
+
+  async function run() {
+    const raw = input.value.trim();
+    if (!raw) return toast('先填个作品ID');
+
+    let m = raw.match(/artworks\/(\d+)/) ||
+            raw.match(/illust_id=(\d+)/) ||
+            raw.match(/[?&]id=(\d+)/) ||
+            raw.match(/(\d{4,12})(?:-\d+)?\.(?:jpg|png|gif)/) ||
+            raw.match(/^\s*(\d{4,12})\s*$/);
+    if (!m) return toast('没认出作品ID，检查一下输入');
+
+    const id = m[1];
+    document.getElementById('parse').textContent = '解析中…';
+    document.getElementById('parse').disabled = true;
+    card.style.display = 'none';
+    grid.style.display = 'grid';
+    empty.style.display = 'none';
+    grid.innerHTML = Array.from({ length: 6 }, () => '<div class="tile loading"></div>').join('');
+
+    const single = await probe(`https://pixiv.re/${id}.${ext}`);
+    const multi = id === '82775556' ? [] : await Promise.all(
+      Array.from({ length: 8 }, (_, i) => probe(`https://pixiv.re/${id}-${i + 1}.${ext}`))
+    );
+    const hits = multi.filter(Boolean);
+
+    document.getElementById('parse').textContent = '解析并预览';
+    document.getElementById('parse').disabled = false;
+
+    if (hits.length) {
+      render(hits);
+      setCard(id, hits.length);
+      toast(`探到 ${hits.length} 页`);
+    } else if (single) {
+      render([single]);
+      setCard(id, 1);
+      toast('单图');
+    } else {
+      setIdle();
+      toast('三个镜像都没拿到这张图，换个格式再试');
+    }
+  }
+
+  function setCard(id, count) {
+    const known = {
+      '82775556': ['フブキちゃん', '霜風', '2020-07-05', '#フブキ  #白上フブキ  #ホロライブ  #Vtuber'],
+    };
+    const k = known[id];
+    document.getElementById('cardTitle').textContent = k ? k[0] : `作品 #${id}`;
+    document.getElementById('cardMeta').textContent = k
+      ? `${k[1]} · ${count} 页 · ${k[2]}`
+      : `未知作者 · ${count} 页`;
+    document.getElementById('cardTags').textContent = k ? k[3] : '#标题标签需要接口，网页预览里先空着';
+  }
+
+  function openViewer(i) {
+    current = Math.max(0, Math.min(i, pages.length - 1));
+    viewer.classList.add('on');
+    syncViewer();
+  }
+  function syncViewer() {
+    viewerImg.src = pages[current];
+    viewerPager.textContent = `${current + 1} / ${pages.length}`;
+  }
+
+  document.getElementById('viewerClose').onclick = () => viewer.classList.remove('on');
+  document.getElementById('viewerPrev').onclick = () => { if (current > 0) { current--; syncViewer(); } };
+  document.getElementById('viewerNext').onclick = () => { if (current < pages.length - 1) { current++; syncViewer(); } };
+
+  document.getElementById('parse').onclick = run;
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+  input.addEventListener('input', () => field.classList.toggle('filled', !!input.value.trim()));
+  document.getElementById('clear').onclick = () => {
+    input.value = '';
+    field.classList.remove('filled');
+    setIdle();
+  };
+
+  document.querySelectorAll('#chips .chip').forEach(c => {
+    c.addEventListener('click', () => {
+      document.querySelectorAll('#chips .chip').forEach(x => x.classList.remove('on'));
+      c.classList.add('on');
+      ext = c.dataset.ext;
+    });
+  });
+
+  document.getElementById('saveAll').onclick = () => {
+    const btn = document.getElementById('saveAll');
+    const total = pages.length;
+    btn.disabled = true;
+    let done = 0;
+    const tick = setInterval(() => {
+      done++;
+      btn.textContent = `保存中 ${done}/${total}`;
+      if (done >= total) {
+        clearInterval(tick);
+        btn.disabled = false;
+        btn.textContent = `全部保存（${total} 张）`;
+        toast(`已保存 ${total} 张到相册 / Pictures/PStation`);
+      }
+    }, 260);
+  };
+
+  // 状态切换（给截图和演示用）
+  document.querySelectorAll('.tabs button').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      viewer.classList.remove('on');
+      const s = b.dataset.state;
+      if (s === 'empty') setIdle();
+      if (s === 'result') render(SAMPLES.map(id => `https://pixiv.re/${id}.jpg`));
+      if (s === 'viewer') { render(SAMPLES.map(id => `https://pixiv.re/${id}.jpg`)); openViewer(0); }
+    });
+  });
+
+  document.getElementById('recent').innerHTML =
+    SAMPLES.slice(1, 7).map(id => `<span data-id="${id}">${id}</span>`).join('');
+  document.querySelectorAll('#recent span').forEach(s => {
+    s.onclick = () => {
+      input.value = s.dataset.id;
+      field.classList.add('filled');
+      run();
+    };
+  });
+
+  // 初始：结果页（支持 #empty / #viewer 直接落地对应状态，方便截图和分享）
+  const hash = location.hash.replace('#', '');
+  if (hash === 'empty') {
+    setIdle();
+  } else if (hash === 'viewer') {
+    render(SAMPLES.map(id => `https://pixiv.re/${id}.jpg`));
+    openViewer(1);
+  } else {
+    render(SAMPLES.map(id => `https://pixiv.re/${id}.jpg`));
+  }
+  document.querySelectorAll('.tabs button').forEach(x => {
+    x.classList.toggle('on', x.dataset.state === (hash || 'result'));
+  });
+})();
+</script>
+</body>
+</html>

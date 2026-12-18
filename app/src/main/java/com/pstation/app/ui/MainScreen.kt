@@ -38,9 +38,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,10 +54,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import com.pstation.app.PixivViewModel
 import com.pstation.app.UiState
 import com.pstation.app.data.IllustInfo
@@ -62,28 +67,84 @@ import com.pstation.app.data.PageRef
 
 private val EXTS = listOf("jpg", "png", "gif")
 
+/**
+ * 页面回调集合。
+ * 把 UI 从 ViewModel 上摘下来，Compose Preview 才能不依赖 Application 直接渲染。
+ */
+@Immutable
+data class MainActions(
+    val onInput: (String) -> Unit = {},
+    val onExt: (String) -> Unit = {},
+    val onQuery: () -> Unit = {},
+    val onSaveAll: () -> Unit = {},
+    val onSaveOne: (PageRef) -> Unit = {},
+    val onHistoryClick: (Long) -> Unit = {},
+)
+
 @Composable
 fun MainScreen(vm: PixivViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var previewAt by remember { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(state.message) {
+        val msg = state.message ?: return@LaunchedEffect
+        vm.consumeMessage()          // 先消费，同一句文案下次仍能弹
+        scope.launch {               // 独立作用域，不被 key 变化取消
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(msg)
+        }
+    }
 
     // 换作品时把旧预览关掉，别拿旧索引去看新列表
     LaunchedEffect(state.currentId) {
         previewAt = null
     }
 
-    LaunchedEffect(state.message) {
-        val msg = state.message
-        if (msg != null) {
-            snackbar.showSnackbar(msg)
-            vm.consumeMessage()
-        }
+    // 返回键先关预览，而不是把 Activity 顶掉。
+    // 放在 MainScreen 里而不是 Content 里，避免 Compose Preview 渲染时没有
+    // OnBackPressedDispatcherOwner 而报错。
+    if (previewAt != null) {
+        BackHandler { previewAt = null }
     }
 
+    val actions = remember(vm) {
+        MainActions(
+            onInput = vm::onInput,
+            onExt = vm::setExt,
+            onQuery = vm::query,
+            onSaveAll = vm::saveAll,
+            onSaveOne = vm::saveOne,
+            onHistoryClick = { id ->
+                vm.onInput(id.toString())
+                vm.query()
+            },
+        )
+    }
+
+    MainScreenContent(
+        state = state,
+        snackbarHostState = snackbar,
+        actions = actions,
+        previewIndex = previewAt,
+        onOpenPreview = { previewAt = it },
+        onClosePreview = { previewAt = null },
+    )
+}
+
+@Composable
+fun MainScreenContent(
+    state: UiState,
+    snackbarHostState: SnackbarHostState,
+    actions: MainActions,
+    previewIndex: Int?,
+    onOpenPreview: (Int) -> Unit,
+    onClosePreview: () -> Unit,
+) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { inner ->
         Column(
             modifier = Modifier
@@ -94,10 +155,10 @@ fun MainScreen(vm: PixivViewModel) {
             Spacer(Modifier.height(10.dp))
             Header()
             Spacer(Modifier.height(14.dp))
-            InputBlock(state, vm)
+            InputBlock(state, actions.onInput, actions.onExt)
             Spacer(Modifier.height(10.dp))
             Button(
-                onClick = vm::query,
+                onClick = actions.onQuery,
                 enabled = !state.loading,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -118,18 +179,19 @@ fun MainScreen(vm: PixivViewModel) {
             }
 
             Spacer(Modifier.height(12.dp))
-            Body(state, vm) { index -> previewAt = index }
+            Body(state, actions, onOpenPreview)
 
-            BottomBar(state, vm)
+            BottomBar(state, actions.onSaveAll)
         }
     }
 
-    previewAt?.let { at ->
+    // 索引越界（重新解析后页数变少）就别硬开，直接当没打开
+    previewIndex?.takeIf { it in state.pages.indices }?.let { at ->
         PreviewOverlay(
             pages = state.pages,
             startIndex = at,
-            onClose = { previewAt = null },
-            onSave = vm::saveOne,
+            onClose = onClosePreview,
+            onSave = actions.onSaveOne,
         )
     }
 }
@@ -152,17 +214,21 @@ private fun Header() {
 }
 
 @Composable
-private fun InputBlock(state: UiState, vm: PixivViewModel) {
+private fun InputBlock(
+    state: UiState,
+    onInput: (String) -> Unit,
+    onExt: (String) -> Unit,
+) {
     OutlinedTextField(
         value = state.input,
-        onValueChange = vm::onInput,
+        onValueChange = onInput,
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         label = { Text("作品ID / pixiv 链接") },
         placeholder = { Text("82775556 或 artworks/82775556") },
         trailingIcon = {
             if (state.input.isNotEmpty()) {
-                IconButton(onClick = { vm.onInput("") }) {
+                IconButton(onClick = { onInput("") }) {
                     Icon(Icons.Default.Clear, contentDescription = "清空")
                 }
             }
@@ -176,7 +242,7 @@ private fun InputBlock(state: UiState, vm: PixivViewModel) {
         EXTS.forEach { ext ->
             FilterChip(
                 selected = state.ext == ext,
-                onClick = { vm.setExt(ext) },
+                onClick = { onExt(ext) },
                 label = { Text(ext) },
                 enabled = !state.saving,
             )
@@ -223,9 +289,13 @@ private fun InfoCard(info: IllustInfo) {
 }
 
 @Composable
-private fun ColumnScope.Body(state: UiState, vm: PixivViewModel, onOpen: (Int) -> Unit) {
+private fun ColumnScope.Body(
+    state: UiState,
+    actions: MainActions,
+    onOpen: (Int) -> Unit,
+) {
     if (state.pages.isEmpty()) {
-        EmptyState(state, vm, Modifier.weight(1f))
+        EmptyState(state, actions.onHistoryClick, Modifier.weight(1f))
         return
     }
 
@@ -267,7 +337,11 @@ private fun ColumnScope.Body(state: UiState, vm: PixivViewModel, onOpen: (Int) -
 }
 
 @Composable
-private fun EmptyState(state: UiState, vm: PixivViewModel, modifier: Modifier = Modifier) {
+private fun EmptyState(
+    state: UiState,
+    onHistoryClick: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -289,10 +363,7 @@ private fun EmptyState(state: UiState, vm: PixivViewModel, modifier: Modifier = 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(state.history.take(12)) { id ->
                         AssistChip(
-                            onClick = {
-                                vm.onInput(id.toString())
-                                vm.query()
-                            },
+                            onClick = { onHistoryClick(id) },
                             label = { Text(id.toString()) },
                         )
                     }
@@ -303,7 +374,7 @@ private fun EmptyState(state: UiState, vm: PixivViewModel, modifier: Modifier = 
 }
 
 @Composable
-private fun BottomBar(state: UiState, vm: PixivViewModel) {
+private fun BottomBar(state: UiState, onSaveAll: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -312,8 +383,10 @@ private fun BottomBar(state: UiState, vm: PixivViewModel) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Button(
-            onClick = vm::saveAll,
-            enabled = state.pages.isNotEmpty() && !state.saving,
+            onClick = onSaveAll,
+            // 防重入交给 ViewModel 的 saving 判断，这里只挡空列表，
+            // 否则保存中的进度文字会跟着变成灰底低对比
+            enabled = state.pages.isNotEmpty(),
             modifier = Modifier.weight(1f),
         ) {
             if (state.saving) {
@@ -328,5 +401,81 @@ private fun BottomBar(state: UiState, vm: PixivViewModel) {
                 Text("全部保存（${state.pages.size} 张）")
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------- Preview
+// Android Studio 右侧 Compose Preview 直接看，不用装机。
+// 底色和 Theme.kt 的 background 对齐，改主题时顺手改这里。
+
+private const val PREVIEW_BG = 0xFF0E1116L
+
+@Preview(name = "结果页", widthDp = 392, heightDp = 846, showBackground = true, backgroundColor = PREVIEW_BG)
+@Composable
+private fun PreviewResult() {
+    PStationTheme {
+        MainScreenContent(
+            state = UiState(
+                input = "82775556",
+                ext = "jpg",
+                currentId = 82775556L,
+                illust = IllustInfo(
+                    id = 82775556L,
+                    title = "フブキちゃん",
+                    user = "霜風",
+                    tags = listOf("フブキ", "白上フブキ", "ホロライブ", "Vtuber"),
+                    pageCount = 6,
+                    date = "2020-07-05",
+                ),
+                pages = List(6) { i ->
+                    PageRef(i + 1, "https://pixiv.re/82775556-${i + 1}.jpg", "https://pixiv.re")
+                },
+                history = listOf(82775556L, 80000000L, 81000000L),
+            ),
+            snackbarHostState = remember { SnackbarHostState() },
+            actions = MainActions(),
+            previewIndex = null,
+            onOpenPreview = {},
+            onClosePreview = {},
+        )
+    }
+}
+
+@Preview(name = "空态", widthDp = 392, heightDp = 846, showBackground = true, backgroundColor = PREVIEW_BG)
+@Composable
+private fun PreviewEmpty() {
+    PStationTheme {
+        MainScreenContent(
+            state = UiState(
+                history = listOf(82775556L, 80000000L, 81000000L, 87000000L, 88000000L),
+            ),
+            snackbarHostState = remember { SnackbarHostState() },
+            actions = MainActions(),
+            previewIndex = null,
+            onOpenPreview = {},
+            onClosePreview = {},
+        )
+    }
+}
+
+@Preview(name = "全屏预览", widthDp = 392, heightDp = 846, showBackground = true, backgroundColor = PREVIEW_BG)
+@Composable
+private fun PreviewOverlayState() {
+    PStationTheme {
+        MainScreenContent(
+            state = UiState(
+                input = "82775556",
+                ext = "jpg",
+                currentId = 82775556L,
+                pages = List(6) { i ->
+                    PageRef(i + 1, "https://pixiv.re/82775556-${i + 1}.jpg", "https://pixiv.re")
+                },
+            ),
+            snackbarHostState = remember { SnackbarHostState() },
+            actions = MainActions(),
+            previewIndex = 1,
+            onOpenPreview = {},
+            onClosePreview = {},
+        )
     }
 }
