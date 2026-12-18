@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">P站看图</string>
+    <string name="hint_input">输入作品ID，或粘贴 pixiv 作品链接</string>
+    <string name="action_query">解析并预览</string>
+    <string name="action_download_all">全部保存到相册</string>
+</resources>

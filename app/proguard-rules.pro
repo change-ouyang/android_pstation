@@ -1,0 +1,4 @@
+-keep class okhttp3.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-keep class com.pstation.app.data.** { *; }

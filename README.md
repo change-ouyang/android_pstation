@@ -1,0 +1,111 @@
+# pstation-android · P站看图
+
+把 **pixiv 作品 ID** 变成 **可预览、可保存的原图**。核心逻辑就是一句话：
+
+```
+https://pixiv.re/{id}.{ext}          # 单图
+https://pixiv.re/{id}-{n}.{ext}      # 多图第 n 张，n 从 1 开始
+```
+
+三个公共镜像并发探测（`pixiv.re` / `pixiv.cat` / `pixiv.nl`），谁先返回 `image/*` 用谁。
+
+---
+
+## 1. 目录结构
+
+```
+pstation-android/
+├─ settings.gradle.kts            Gradle 工程入口
+├─ build.gradle.kts               插件版本（AGP 8.4.2 / Kotlin 1.9.24）
+├─ gradle.properties
+├─ local.properties               sdk.dir 指向本地 Android SDK
+├─ tools/
+│  ├─ install-toolchain.ps1       本地装 JDK17 + Gradle 8.7 + Android SDK 34（可选）
+│  ├─ build.ps1                   本地一键出 debug APK（可选）
+│  └─ pixiv-proxy-worker.js       自建反代（Cloudflare Worker，可选）
+├─ .github/workflows/android.yml  GitHub Actions：推上去就出 APK
+└─ app/
+   ├─ build.gradle.kts            Compose / OkHttp / Coil
+   └─ src/main/
+      ├─ AndroidManifest.xml
+      ├─ res/values/strings.xml, themes.xml, drawable/ic_launcher.xml
+      └─ java/com/pstation/app/
+         ├─ MainActivity.kt               入口；剪贴板/深链识别
+         ├─ PixivViewModel.kt             状态机：解析、探测、保存
+         ├─ data/Http.kt                  OkHttp + Referer/UA 统一注入
+         ├─ data/PixivSource.kt           镜像探测与多页发现
+         ├─ data/PixivApi.kt              ajax/illust 元信息（标题/作者/标签）
+         ├─ data/History.kt               最近查过的 ID
+         ├─ dl/SaveToGallery.kt           MediaStore 存相册（Q+ 免权限）
+         ├─ util/IdParser.kt              ID / 页码抽取
+         ├─ util/CoilSetup.kt             给 Coil 也挂上 Referer
+         └─ ui/                           MainScreen / PreviewScreen / Theme
+```
+
+## 2. 构建（GitHub Actions，推荐）
+
+推进仓库即可，不用本机装任何东西：
+
+```bash
+cd E:\AI_Agent\pstation-android
+git init -b main
+git add .
+git commit -m "feat: P站看图 android"
+git remote add origin https://github.com/<你的用户名>/<仓库名>.git
+git push -u origin main
+```
+
+推送后到仓库 **Actions → Build APK**，跑完在页面底部 **Artifacts** 下载 `PStation-debug.zip`，解压就是 `app-debug.apk`。
+
+- 每次 push 到 `main` / `master` 自动构建
+- 想在手机上直接装：用 `workflow_dispatch` 手动跑一次，或在 Release 里挂 artifact
+- 想同时出正式包：在 **Settings → Secrets and variables → Actions** 配好
+  `KEYSTORE_BASE64`（`base64 -w0 keystore.jks` 的结果）、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`，
+  然后手动触发 workflow 并把 `release` 勾上
+
+### 本机构建（可选）
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File .\tools\install-toolchain.ps1   # 约 1.2GB
+pwsh -ExecutionPolicy Bypass -File .\tools\build.ps1
+# 产物：dist\PStation-1.0.0-debug.apk
+```
+
+## 3. 改镜像
+
+`app/build.gradle.kts` 里的 `MIRRORS`，把自己搭的反代塞到第一位即可：
+
+```kotlin
+buildConfigField("String", "MIRRORS",
+    "\"https://img.yourdomain.com,https://pixiv.re,https://pixiv.cat\"")
+```
+
+自建反代部署见 `tools/pixiv-proxy-worker.js`（Cloudflare Worker，30 行，白嫖额度够个人用）。
+
+## 4. 已实现
+
+- [x] 输入 ID / 粘贴 `artworks/xxx` 链接自动抽 ID
+- [x] jpg / png / gif 三种格式
+- [x] 多页自动探测（并发 HEAD 1..30）
+- [x] 三镜像并发 fallback，命中后记忆
+- [x] 作品信息卡（标题 / 作者 / 页数 / 日期 / 标签）
+- [x] 网格缩略图 + 全屏预览（双指缩放、翻页）
+- [x] 单张保存 / 全部保存到 `Pictures/PStation`
+- [x] Android 10+ 免存储权限；9 及以下走公共目录 + MediaScanner
+- [x] 复制 pixiv 链接回到 App 自动填框
+- [x] `pstation://82775556` 与 `pixiv.net/artworks/*` 深链唤起
+- [x] 最近 30 条查询历史
+
+## 5. 待办（P1 / P2）
+
+- [ ] 多 ID 批量队列（WorkManager 前台服务，锁屏也能下）
+- [ ] 自建反代健康检查 + 测速面板
+- [ ] 收藏夹 / 标签搜索
+- [ ] 长图分块降采样（避免 OOM）
+- [ ] 平板双栏、单手模式
+
+## 6. 注意
+
+`i.pximg.net` 强制校验 `Referer: https://www.pixiv.net/`，缺了就是 403 —— 这就是为什么 `Http.kt` 和 `CoilSetup.kt` 都在统一加头。自己写请求时别忘了。
+
+应用图标/名称避免直接使用 “Pixiv” 商标，商店上架用「P站看图」这类中性名更安全。

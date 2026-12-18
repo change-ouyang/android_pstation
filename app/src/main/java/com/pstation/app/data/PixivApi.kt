@@ -1,0 +1,53 @@
+package com.pstation.app.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * pixiv 官方作品接口（只读）。
+ *
+ * GET https://www.pixiv.net/ajax/illust/{id}
+ * 部分网络环境会被 WAF 拦，失败时静默返回 null，不影响看图下载。
+ * 要长期稳定就换成自建反代域名（见 tools/pixiv-proxy-worker.js）。
+ */
+object PixivApi {
+
+    suspend fun illust(id: Long, apiHost: String = "https://www.pixiv.net"): IllustInfo? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                Http.client.newCall(Http.apiRequest("$apiHost/ajax/illust/$id")).execute().use { r ->
+                    if (!r.isSuccessful) return@use null
+                    val raw = r.body?.string().orEmpty()
+                    if (raw.isBlank()) return@use null
+
+                    val root = JSONObject(raw)
+                    if (root.optBoolean("error", false)) return@use null
+                    val body = root.optJSONObject("body") ?: return@use null
+
+                    IllustInfo(
+                        id = id,
+                        title = body.optString("illustTitle")
+                            .ifBlank { body.optString("title") },
+                        user = body.optString("userName"),
+                        tags = readTags(body.optJSONArray("tags")),
+                        pageCount = body.optInt("pageCount", 0),
+                        date = body.optString("createDate").take(10),
+                    )
+                }
+            }.getOrNull()
+        }
+
+    private fun readTags(arr: JSONArray?): List<String> {
+        if (arr == null) return emptyList()
+        val out = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+            when (val el = arr.opt(i)) {
+                is JSONObject -> el.optString("tag").takeIf { it.isNotEmpty() }?.let(out::add)
+                is String -> el.takeIf { it.isNotEmpty() }?.let(out::add)
+            }
+        }
+        return out
+    }
+}
