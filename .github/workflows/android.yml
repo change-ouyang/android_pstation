@@ -198,3 +198,13 @@ jobs:
               --notes "$notes"
           fi
           gh release edit "$tag" --latest || true
+
+          # 只保留最新一个发行版：按创建时间倒序，跳过第一个，其余连 tag 一起清掉。
+          # 只动本 workflow 自己造的 v1.0.*，别人手动建的发版不碰。
+          olds=$(gh release list --limit 40 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[].tagName' \
+            | grep -E '^v1\.0\.' | tail -n +2 || true)
+          for old in $olds; do
+            echo "remove old release: $old"
+            gh release delete "$old" --yes --cleanup-tag || true
+          done
