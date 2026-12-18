@@ -23,6 +23,9 @@ jobs:
     name: assembleDebug
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # 给 gradle 用：versionCode / versionName 跟着 run number 递增
+      CI_RUN_NUMBER: ${{ github.run_number }}
 
     steps:
       - name: Checkout
@@ -75,6 +78,23 @@ jobs:
             ./gradlew :app:assembleDebug --no-daemon --stacktrace
           else
             gradle :app:assembleDebug --no-daemon --stacktrace
+          fi
+
+      # 把签名指纹和版本号打到日志里，方便核对「这次能不能覆盖上次那个包」
+      - name: Show signing certs & version
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          APKSIGNER=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n1)
+          AAPT2=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -n1)
+          echo "apksigner=$APKSIGNER"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK" || true
+          fi
+          echo "--- keystore fingerprint ---"
+          keytool -list -v -keystore debug.keystore -storepass android 2>/dev/null | grep -E "SHA1:|SHA-256:|Alias name:" || true
+          echo "--- apk badging ---"
+          if [ -n "$AAPT2" ]; then
+            "$AAPT2" dump badging "$APK" | head -n2 || true
           fi
 
       - name: Upload debug APK

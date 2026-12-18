@@ -11,8 +11,12 @@ android {
         applicationId = "com.pstation.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+
+        // CI 用 run_number 递增，本地构建没这个环境变量就停在 1。
+        // versionCode 只许升不许降，否则系统拒绝覆盖安装。
+        val ciRun = System.getenv("CI_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = ciRun
+        versionName = "1.0.$ciRun"
 
         // 镜像源：第一位可以换成自建反代，后面是公共镜像
         buildConfigField(
@@ -24,6 +28,16 @@ android {
 
     // 必须是先建好 signingConfigs，后面的 buildTypes 才拿得到
     signingConfigs {
+        // 固定 debug 签名（keystore 已入库）。
+        // CI 每次都是干净 runner，用 AGP 默认的 ~/.android/debug.keystore 会当场重新
+        // 随机生成，签名一变系统就拒绝覆盖安装（报“应用未安装 / 签名不一致”）。
+        maybeCreate("debug").apply {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+
         create("release") {
             val ks = System.getenv("KEYSTORE_PATH")
             if (!ks.isNullOrBlank()) {
@@ -48,6 +62,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
