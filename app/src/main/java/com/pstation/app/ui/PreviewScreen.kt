@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.pstation.app.ui
 
 import androidx.compose.foundation.background
@@ -78,7 +80,6 @@ fun PreviewOverlay(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
-            beyondViewportPageCount = 1,
         ) { index ->
             ZoomableImage(pages[index].url)
         }
