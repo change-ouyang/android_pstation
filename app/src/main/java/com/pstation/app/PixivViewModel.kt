@@ -3,11 +3,13 @@ package com.pstation.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.pstation.app.data.ApkInstaller
 import com.pstation.app.data.History
 import com.pstation.app.data.IllustInfo
 import com.pstation.app.data.PageRef
 import com.pstation.app.data.PixivApi
 import com.pstation.app.data.PixivSource
+import com.pstation.app.data.UpdateChecker
 import com.pstation.app.dl.SaveToGallery
 import com.pstation.app.util.IdParser
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 data class UiState(
     val input: String = "",
@@ -30,6 +33,10 @@ data class UiState(
     val saving: Boolean = false,
     val savedCount: Int = 0,
     val message: String? = null,
+    // ---- 检查更新 ----
+    val updateChecking: Boolean = false,
+    val updateLatest: String = "",
+    val updateProgress: Int = -1,
 )
 
 class PixivViewModel(app: Application) : AndroidViewModel(app) {
@@ -182,6 +189,84 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
     fun removeHistory(id: Long) {
         val rest = history.remove(id)
         _state.update { it.copy(history = rest) }
+    }
+
+    // ---------------------------------------------------------------- 检查更新
+
+    private var latestRelease: UpdateChecker.Latest? = null
+
+    fun checkUpdate() {
+        if (_state.value.updateChecking) return
+        _state.update { it.copy(updateChecking = true, updateLatest = "") }
+
+        viewModelScope.launch {
+            val latest = UpdateChecker.check()
+            val current = BuildConfig.VERSION_CODE
+
+            when {
+                latest == null -> {
+                    latestRelease = null
+                    _state.update {
+                        it.copy(updateChecking = false, message = "检查更新失败，检查网络后重试")
+                    }
+                }
+                latest.versionCode <= current -> {
+                    latestRelease = null
+                    _state.update {
+                        it.copy(
+                            updateChecking = false,
+                            message = "已是最新版本 v${BuildConfig.VERSION_NAME}",
+                        )
+                    }
+                }
+                else -> {
+                    latestRelease = latest
+                    _state.update {
+                        it.copy(
+                            updateChecking = false,
+                            updateLatest = latest.versionName,
+                            updateProgress = -1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun downloadUpdate() {
+        val latest = latestRelease ?: return
+        if (_state.value.updateProgress in 0..99) return
+
+        _state.update { it.copy(updateProgress = 0, message = null) }
+
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val dest = File(app.cacheDir, "update/PStation-${latest.versionName}.apk")
+
+            val ok = UpdateChecker.download(latest.apkUrl, dest) { pct ->
+                _state.update { it.copy(updateProgress = pct) }
+            }
+
+            if (!ok) {
+                _state.update { it.copy(updateProgress = -1, message = "下载失败，检查网络后重试") }
+                return@launch
+            }
+
+            _state.update { it.copy(updateProgress = 100) }
+            val started = ApkInstaller.install(app, dest)
+            _state.update {
+                it.copy(
+                    message = if (started) null else "唤起安装器失败，请允许「安装未知应用」后重试",
+                    updateLatest = if (started) "" else it.updateLatest,
+                    updateProgress = -1,
+                )
+            }
+        }
+    }
+
+    fun dismissUpdate() {
+        latestRelease = null
+        _state.update { it.copy(updateLatest = "", updateProgress = -1) }
     }
 
     /** 保存失败时把「没权限」和「网络挂了」分开说，别让用户瞎试 */

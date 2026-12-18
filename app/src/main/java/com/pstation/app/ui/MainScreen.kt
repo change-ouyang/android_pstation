@@ -34,6 +34,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -85,6 +86,9 @@ data class MainActions(
     val onHistoryPick: (Long) -> Unit = {},
     val onHistoryRemove: (Long) -> Unit = {},
     val onHistoryClear: () -> Unit = {},
+    val onCheckUpdate: () -> Unit = {},
+    val onDownloadUpdate: () -> Unit = {},
+    val onDismissUpdate: () -> Unit = {},
 )
 
 @Composable
@@ -125,6 +129,9 @@ fun MainScreen(vm: PixivViewModel) {
             onHistoryPick = { id -> vm.onInput(id.toString()) },
             onHistoryRemove = vm::removeHistory,
             onHistoryClear = vm::clearHistory,
+            onCheckUpdate = vm::checkUpdate,
+            onDownloadUpdate = vm::downloadUpdate,
+            onDismissUpdate = vm::dismissUpdate,
         )
     }
 
@@ -199,6 +206,19 @@ fun MainScreenContent(
             Body(state, actions, onOpenPreview)
 
             BottomBar(state, actions.onSaveAll)
+
+            // 底部小字：检查更新
+            TextButton(
+                onClick = actions.onCheckUpdate,
+                enabled = !state.updateChecking,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (state.updateChecking) "检查更新中…" else "检查更新",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 
@@ -213,6 +233,48 @@ fun MainScreenContent(
             onClear = actions.onHistoryClear,
             onDismiss = { showHistory = false },
         )
+    }
+
+    // 检查更新：发现新版本 → 确认下载；下载中 → 进度
+    if (state.updateLatest.isNotEmpty()) {
+        if (state.updateProgress in 0..99) {
+            AlertDialog(
+                onDismissRequest = { },
+                title = { Text("正在下载 v${state.updateLatest}") },
+                text = {
+                    Column {
+                        LinearProgressIndicator(
+                            progress = { state.updateProgress / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "${state.updateProgress}%",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                confirmButton = { },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = actions.onDismissUpdate,
+                title = { Text("发现新版本 v${state.updateLatest}") },
+                text = {
+                    Text(
+                        text = "当前 v${BuildConfig.VERSION_NAME}，下载完成后会直接唤起系统安装器。",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = actions.onDownloadUpdate) { Text("下载并安装") }
+                },
+                dismissButton = {
+                    TextButton(onClick = actions.onDismissUpdate) { Text("以后再说") }
+                },
+            )
+        }
     }
 
     // 索引越界（重新解析后页数变少）就别硬开，直接当没打开
