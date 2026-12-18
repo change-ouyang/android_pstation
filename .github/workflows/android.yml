@@ -150,6 +150,30 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # 给 App 的备用版本查询用：GitHub API 不通时可以走 raw 的 version.json
+      - name: Checkout for version manifest
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Record docs/version.json
+        env:
+          VERSION: 1.0.${{ github.run_number }}
+        run: |
+          mkdir -p docs
+          printf '{\n  "versionCode": %s,\n  "versionName": "%s",\n  "apk": "PStation-%s.apk"\n}\n' \
+            "${{ github.run_number }}" "$VERSION" "$VERSION" > docs/version.json
+          cat docs/version.json
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add docs/version.json
+          if git diff --cached --quiet; then
+            echo "version.json 没有变化"
+          else
+            git commit -m "chore: 版本清单 $VERSION"
+            git push || echo "push 失败（不影响本次发布）"
+          fi
+
   # ------------------------------------------------------------------
   # 发不到 Releases 的话，产物只能躺在 Artifact 里：要登录才能下、30 天过期。
   # 每个非 PR 的构建开一个 Release，资产只放一份「带版本号」的 APK。
