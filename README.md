@@ -14,11 +14,11 @@ pixiv **作品 ID** → 能预览、能存相册的原图。免登录、无后�
 
 ## 构建
 
-push 到 `main` 就出包，不用本机装 SDK：
+**push 不会自动打包**，代码先攒着；要出包时手动触发（Actions 页面 Run workflow）：
 
 - Artifact：`PStation-1.0.N.apk`（保留 30 天）
-- Release：自动发布同名 APK，只保留最新一版
-- 版本号 = CI run number；签名用仓库内固定的 `debug.keystore`，可直接覆盖安装
+- Release：发布同名 APK，只保留最新一版
+- 版本号 = run number；签名用仓库内的 `debug.keystore`，可直接覆盖安装
 
 ## 改镜像
 

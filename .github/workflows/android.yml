@@ -1,9 +1,8 @@
 name: Build APK
 
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
+  # 不随 push 自动构建：代码先攒着，需要出包时手动触发
+  # （Actions 页面 Run workflow，或 POST .../actions/workflows/android.yml/dispatches）
   workflow_dispatch:
     inputs:
       release:
