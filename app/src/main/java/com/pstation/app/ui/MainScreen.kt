@@ -185,6 +185,16 @@ fun MainScreenContent(
                 InfoCard(info)
             }
 
+            // 元信息拿不到时给一句明确说明，省得以为是解析失败
+            if (state.illust == null && state.pages.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "标题 / 作者 / 标签需要访问 pixiv.net，当前网络拿不到，不影响看图与下载",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             Spacer(Modifier.height(12.dp))
             Body(state, actions, onOpenPreview)
 

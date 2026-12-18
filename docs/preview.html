@@ -428,8 +428,17 @@
     document.getElementById('cardTitle').textContent = k ? k[0] : `作品 #${id}`;
     document.getElementById('cardMeta').textContent = k
       ? `${k[1]} · ${count} 页 · ${k[2]}`
-      : `未知作者 · ${count} 页`;
-    document.getElementById('cardTags').textContent = k ? k[3] : '#标题标签需要接口，网页预览里先空着';
+      : `预览页拿不到标题/作者（要走 pixiv.net）· ${count} 页`;
+
+    // 没有元信息就不要渲染标签行，别拿技术说明冒充标签
+    const tags = document.getElementById('cardTags');
+    if (k) {
+      tags.textContent = k[3];
+      tags.style.display = '';
+    } else {
+      tags.textContent = '';
+      tags.style.display = 'none';
+    }
   }
 
   function openViewer(i) {
