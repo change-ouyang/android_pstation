@@ -3,14 +3,16 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Android 9 及以下写公共 Pictures 目录需要它；Q+ 走 MediaStore 不需要 -->
+    <!-- Android 9 及以下写公共 Pictures 目录需要它；Q+ 走 MediaStore 不要权限 -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
     <application
+        android:name=".PStationApp"
         android:allowBackup="true"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.PStation">
@@ -27,21 +29,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- 支持 pstation://82775556 或 pstation://open?id=82775556 直接唤起 -->
+            <!-- pstation://82775556 或 pstation://open?id=82775556 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="pstation" />
-            </intent-filter>
-
-            <!-- 点开 pixiv 作品链接时可选本应用接管 -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="www.pixiv.net" android:pathPrefix="/artworks" />
-                <data android:scheme="https" android:host="pixiv.net" android:pathPrefix="/artworks" />
             </intent-filter>
         </activity>
     </application>

@@ -68,6 +68,11 @@ fun MainScreen(vm: PixivViewModel) {
     val snackbar = remember { SnackbarHostState() }
     var previewAt by remember { mutableStateOf<Int?>(null) }
 
+    // 换作品时把旧预览关掉，别拿旧索引去看新列表
+    LaunchedEffect(state.currentId) {
+        previewAt = null
+    }
+
     LaunchedEffect(state.message) {
         val msg = state.message
         if (msg != null) {
@@ -173,6 +178,7 @@ private fun InputBlock(state: UiState, vm: PixivViewModel) {
                 selected = state.ext == ext,
                 onClick = { vm.setExt(ext) },
                 label = { Text(ext) },
+                enabled = !state.saving,
             )
         }
     }

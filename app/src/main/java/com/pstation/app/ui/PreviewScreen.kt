@@ -9,14 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,10 +49,18 @@ fun PreviewOverlay(
     if (pages.isEmpty()) return
 
     var index by remember { mutableIntStateOf(startIndex.coerceIn(0, pages.lastIndex)) }
+
+    // 列表变短（换作品、重新解析）时把索引收回来，避免越界
+    LaunchedEffect(pages.size) {
+        if (index > pages.lastIndex) {
+            index = pages.lastIndex.coerceAtLeast(0)
+        }
+    }
+
     var scale by remember(index) { mutableFloatStateOf(1f) }
     var offset by remember(index) { mutableStateOf(Offset.Zero) }
 
-    val page = pages[index]
+    val page = pages.getOrNull(index) ?: return
 
     Box(
         modifier = Modifier
@@ -70,7 +79,7 @@ fun PreviewOverlay(
                     translationX = offset.x,
                     translationY = offset.y,
                 )
-                .pointerInput(Unit) {
+                .pointerInput(page.url) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         val next = (scale * zoom).coerceIn(1f, 6f)
                         scale = next
@@ -109,7 +118,11 @@ fun PreviewOverlay(
                     .align(Alignment.CenterStart)
                     .size(48.dp),
             ) {
-                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "上一页", tint = Color.White)
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = "上一页",
+                    tint = Color.White,
+                )
             }
         }
         if (index < pages.lastIndex) {
@@ -119,7 +132,11 @@ fun PreviewOverlay(
                     .align(Alignment.CenterEnd)
                     .size(48.dp),
             ) {
-                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "下一页", tint = Color.White)
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "下一页",
+                    tint = Color.White,
+                )
             }
         }
     }

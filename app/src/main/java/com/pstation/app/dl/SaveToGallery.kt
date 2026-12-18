@@ -1,18 +1,22 @@
 package com.pstation.app.dl
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import com.pstation.app.data.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
 import java.io.File
+import java.io.IOException
 
 /**
  * 把网络图片写进系统相册。
@@ -23,12 +27,21 @@ object SaveToGallery {
 
     private const val ALBUM = "PStation"
 
+    fun hasStoragePermission(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) == PackageManager.PERMISSION_GRANTED
+
     suspend fun save(
         context: Context,
         url: String,
         displayName: String,
         mime: String,
     ): Uri? = withContext(Dispatchers.IO) {
+        if (!hasStoragePermission(context)) return@withContext null
+
         runCatching {
             Http.client.newCall(Http.imageRequest(url)).execute().use { resp ->
                 if (!resp.isSuccessful) return@use null
@@ -60,9 +73,15 @@ object SaveToGallery {
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
             ?: return null
 
-        resolver.openOutputStream(uri)?.use { out ->
-            body.byteStream().use { it.copyTo(out) }
-        } ?: return null
+        try {
+            val out = resolver.openOutputStream(uri)
+                ?: throw IOException("openOutputStream returned null")
+            out.use { stream -> body.byteStream().use { it.copyTo(stream) } }
+        } catch (t: Throwable) {
+            // 失败时把这行 pending 记录删掉，别在相册数据库里留半截空行
+            runCatching { resolver.delete(uri, null, null) }
+            throw t
+        }
 
         values.clear()
         values.put(MediaStore.MediaColumns.IS_PENDING, 0)

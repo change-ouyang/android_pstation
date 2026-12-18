@@ -10,6 +10,8 @@ package com.pstation.app.util
  *   https://pixiv.re/82775556.jpg
  *   https://pixiv.re/78286152-2.png
  *   pstation://82775556
+ *
+ * 不做「随便一串数字就当作 ID」的兜底，避免把日期、手机号当作品号去请求。
  */
 object IdParser {
 
@@ -18,8 +20,8 @@ object IdParser {
         Regex("""illust_id=(\d+)"""),
         Regex("""[?&]id=(\d+)"""),
         Regex("""(?:^|/)(\d{4,12})(?:-\d+)?\.(?:jpg|png|gif)"""),
+        Regex("""pstation://(?:open\?id=)?(\d{4,12})"""),
         Regex("""^\s*(\d{4,12})\s*$"""),
-        Regex("""(\d{4,12})"""),
     )
 
     private val pagePattern = Regex("""(\d{4,12})-(\d{1,3})(?:\.(?:jpg|png|gif))?""")
@@ -37,6 +39,7 @@ object IdParser {
 
     /** 输入里带 "-2" 这种页码时返回 2，否则 null */
     fun parsePage(text: String): Int? {
+        if (!isPixivLike(text)) return null
         val m = pagePattern.find(text.trim()) ?: return null
         val page = m.groupValues[2].toIntOrNull() ?: return null
         return page.takeIf { it in 1..999 }
