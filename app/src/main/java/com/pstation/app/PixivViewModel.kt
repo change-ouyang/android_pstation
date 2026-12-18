@@ -55,6 +55,8 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
             val ids = withContext(Dispatchers.IO) { history.ids() }
             _state.update { it.copy(history = ids) }
         }
+        // 冷启动自动查一次更新：有新版才弹框，已是最新 / 查不到都不打扰
+        checkUpdate(silent = true)
     }
 
     fun onInput(value: String) {
@@ -212,7 +214,7 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
 
     private var latestRelease: UpdateChecker.Latest? = null
 
-    fun checkUpdate() {
+    fun checkUpdate(silent: Boolean = false) {
         if (_state.value.updateChecking) return
         _state.update { it.copy(updateChecking = true, updateLatest = "") }
 
@@ -224,7 +226,11 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
                 latest == null -> {
                     latestRelease = null
                     _state.update {
-                        it.copy(updateChecking = false, message = "检查更新失败，检查网络后重试")
+                        it.copy(
+                            updateChecking = false,
+                            // 自动检查失败不出声，手动检查才提示
+                            message = if (silent) it.message else "检查更新失败，检查网络后重试",
+                        )
                     }
                 }
                 latest.versionCode <= current -> {
@@ -232,7 +238,8 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
                     _state.update {
                         it.copy(
                             updateChecking = false,
-                            message = "已是最新版本 v${BuildConfig.VERSION_NAME}",
+                            message = if (silent) it.message
+                            else "已是最新版本 v${BuildConfig.VERSION_NAME}",
                         )
                     }
                 }

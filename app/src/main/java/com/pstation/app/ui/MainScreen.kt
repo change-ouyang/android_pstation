@@ -86,7 +86,6 @@ data class MainActions(
     val onHistoryPick: (Long) -> Unit = {},
     val onHistoryRemove: (Long) -> Unit = {},
     val onHistoryClear: () -> Unit = {},
-    val onCheckUpdate: () -> Unit = {},
     val onDownloadUpdate: () -> Unit = {},
     val onDismissUpdate: () -> Unit = {},
 )
@@ -129,7 +128,6 @@ fun MainScreen(vm: PixivViewModel) {
             onHistoryPick = { id -> vm.onInput(id.toString()) },
             onHistoryRemove = vm::removeHistory,
             onHistoryClear = vm::clearHistory,
-            onCheckUpdate = vm::checkUpdate,
             onDownloadUpdate = vm::downloadUpdate,
             onDismissUpdate = vm::dismissUpdate,
         )
@@ -205,19 +203,9 @@ fun MainScreenContent(
             Spacer(Modifier.height(12.dp))
             Body(state, actions, onOpenPreview)
 
-            BottomBar(state, actions.onSaveAll)
-
-            // 底部小字：检查更新
-            TextButton(
-                onClick = actions.onCheckUpdate,
-                enabled = !state.updateChecking,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = if (state.updateChecking) "检查更新中…" else "检查更新",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            // 有结果才出现「全部保存」；没搜索时整块隐藏
+            if (state.pages.isNotEmpty()) {
+                BottomBar(state, actions.onSaveAll)
             }
         }
     }
