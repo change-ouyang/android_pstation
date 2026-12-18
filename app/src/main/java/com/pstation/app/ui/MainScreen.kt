@@ -225,8 +225,7 @@ private fun InputBlock(
         onValueChange = onInput,
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-        label = { Text("作品ID / 链接 / 任意含ID的文字") },
-        placeholder = { Text("82775556 · 153猫305娘913 · artworks/82775556") },
+        label = { Text("请输入id") },
         trailingIcon = {
             if (state.input.isNotEmpty()) {
                 IconButton(onClick = { onInput("") }) {
