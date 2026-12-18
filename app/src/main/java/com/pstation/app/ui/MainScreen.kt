@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -154,7 +153,7 @@ fun MainScreenContent(
             Spacer(Modifier.height(10.dp))
             Header()
             Spacer(Modifier.height(14.dp))
-            InputBlock(state, actions.onInput, actions.onExt, actions.onQuery)
+            InputBlock(state, actions.onInput, actions.onExt)
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = actions.onQuery,
@@ -222,7 +221,6 @@ private fun InputBlock(
     state: UiState,
     onInput: (String) -> Unit,
     onExt: (String) -> Unit,
-    onQuery: () -> Unit,
 ) {
     OutlinedTextField(
         value = state.input,
@@ -231,14 +229,9 @@ private fun InputBlock(
         singleLine = true,
         label = { Text("请输入id") },
         trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (state.input.isNotEmpty()) {
-                    IconButton(onClick = { onInput("") }) {
-                        Icon(Icons.Default.Clear, contentDescription = "清空")
-                    }
-                }
-                IconButton(onClick = onQuery, enabled = !state.loading) {
-                    Icon(Icons.Default.Search, contentDescription = "搜索")
+            if (state.input.isNotEmpty()) {
+                IconButton(onClick = { onInput("") }) {
+                    Icon(Icons.Default.Clear, contentDescription = "清空")
                 }
             }
         },
