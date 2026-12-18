@@ -126,12 +126,14 @@
   }
   .empty .hint{font-size:12.5px; color:var(--muted)}
   .empty .hint2{font-size:11px; color:#6f8092}
-  .empty .recent{margin-top:16px; width:100%}
-  .empty .recent .lab{font-size:10.5px; color:var(--muted); margin-bottom:7px; text-align:left}
-  .recentrow{display:flex; gap:6px; flex-wrap:wrap}
-  .recentrow span{
-    font-size:11.5px; padding:5px 11px; border-radius:999px;
-    border:1px solid var(--outline); color:var(--muted); cursor:pointer;
+  /* 历史记录常驻横条 */
+  .history{display:flex; align-items:center; gap:8px; margin-top:10px; min-height:26px}
+  .history .hlabel{font-size:10.5px; color:var(--muted); flex:0 0 auto}
+  .hchips{display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; flex:1; min-width:0}
+  .hchips::-webkit-scrollbar{display:none}
+  .hchips span{
+    flex:0 0 auto; font-size:11.5px; padding:4px 10px; border-radius:999px;
+    border:1px solid var(--outline); color:var(--muted); cursor:pointer; white-space:nowrap;
   }
 
   .bottom{padding-top:11px; flex:0 0 auto}
@@ -222,8 +224,8 @@
       </div>
 
       <div class="field filled" id="field">
-        <span class="label">作品ID / pixiv 链接</span>
-        <input id="input" value="82775556" placeholder="82775556 或 artworks/82775556" autocomplete="off" spellcheck="false">
+        <span class="label">请输入id</span>
+        <input id="input" value="82775556" autocomplete="off" spellcheck="false">
         <span class="clear" id="clear">✕</span>
       </div>
 
@@ -235,6 +237,11 @@
 
       <button class="btn" id="parse">解析并预览</button>
 
+      <div class="history">
+        <span class="hlabel">历史</span>
+        <div class="hchips" id="recent"></div>
+      </div>
+
       <div class="card" id="card">
         <h2 id="cardTitle">フブキちゃん</h2>
         <p class="meta" id="cardMeta">霜風 · 1 页 · 2020-07-05</p>
@@ -245,11 +252,7 @@
 
       <div class="empty" id="empty" style="display:none">
         <p class="hint">输入作品ID，立刻拿到原图</p>
-        <p class="hint2">支持 P站链接直接粘贴</p>
-        <div class="recent">
-          <p class="lab">最近查过</p>
-          <div class="recentrow" id="recent"></div>
-        </div>
+        <p class="hint2">支持 P站链接直接粘贴、打散的数字也能认</p>
       </div>
 
       <div class="bottom">
@@ -451,12 +454,12 @@
   });
 
   document.getElementById('recent').innerHTML =
-    SAMPLES.slice(1, 7).map(id => `<span data-id="${id}">${id}</span>`).join('');
+    SAMPLES.slice(0, 6).map(id => `<span data-id="${id}">${id}</span>`).join('');
   document.querySelectorAll('#recent span').forEach(s => {
     s.onclick = () => {
+      // 只回显到输入框，搜索交给「解析并预览」
       input.value = s.dataset.id;
       field.classList.add('filled');
-      run();
     };
   });
 
