@@ -35,6 +35,7 @@ object PixivApi {
                         title = body.optString("illustTitle")
                             .ifBlank { body.optString("title") },
                         user = body.optString("userName"),
+                        userId = body.optLong("userId", 0L),
                         tags = readTags(body.optJSONArray("tags")),
                         pageCount = body.optInt("pageCount", 0),
                         date = body.optString("createDate").take(10),

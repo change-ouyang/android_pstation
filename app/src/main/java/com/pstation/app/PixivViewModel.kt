@@ -8,6 +8,7 @@ import com.pstation.app.data.History
 import com.pstation.app.data.IllustInfo
 import com.pstation.app.data.PageRef
 import com.pstation.app.data.PixivApi
+import com.pstation.app.data.PixivLinks
 import com.pstation.app.data.PixivSource
 import com.pstation.app.data.UpdateChecker
 import com.pstation.app.dl.SaveToGallery
@@ -291,6 +292,15 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissUpdate() {
         latestRelease = null
         _state.update { it.copy(updateLatest = "", updateProgress = -1) }
+    }
+
+    /** 点作者名：跳 pixiv App 的作者主页，没装就开浏览器 */
+    fun openAuthor(userId: Long) {
+        if (userId <= 0L) return
+        val ok = PixivLinks.openUser(getApplication(), userId)
+        if (!ok) {
+            _state.update { it.copy(message = "没找到能打开作者主页的应用") }
+        }
     }
 
     /** 保存失败时把「没权限」和「网络挂了」分开说，别让用户瞎试 */

@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -88,6 +89,7 @@ data class MainActions(
     val onHistoryClear: () -> Unit = {},
     val onDownloadUpdate: () -> Unit = {},
     val onDismissUpdate: () -> Unit = {},
+    val onOpenAuthor: (Long) -> Unit = {},
 )
 
 @Composable
@@ -130,6 +132,7 @@ fun MainScreen(vm: PixivViewModel) {
             onHistoryClear = vm::clearHistory,
             onDownloadUpdate = vm::downloadUpdate,
             onDismissUpdate = vm::dismissUpdate,
+            onOpenAuthor = vm::openAuthor,
         )
     }
 
@@ -187,7 +190,7 @@ fun MainScreenContent(
 
             state.illust?.let { info ->
                 Spacer(Modifier.height(12.dp))
-                InfoCard(info)
+                InfoCard(info, actions.onOpenAuthor)
             }
 
             // 元信息拿不到时给一句明确说明，省得以为是解析失败
@@ -335,7 +338,7 @@ private fun InputBlock(
 }
 
 @Composable
-private fun InfoCard(info: IllustInfo) {
+private fun InfoCard(info: IllustInfo, onOpenAuthor: (Long) -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         modifier = Modifier.fillMaxWidth(),
@@ -349,15 +352,35 @@ private fun InfoCard(info: IllustInfo) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = buildString {
-                    append(info.user.ifBlank { "未知作者" })
-                    if (info.pageCount > 0) append(" · ${info.pageCount} 页")
-                    if (info.date.isNotBlank()) append(" · ${info.date}")
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+
+            // 作者名做成链接：点一下交给 pixiv App 的作者主页
+            val canOpenAuthor = info.userId > 0L
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = info.user.ifBlank { "未知作者" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (canOpenAuthor) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textDecoration = if (canOpenAuthor) TextDecoration.Underline else null,
+                    modifier = Modifier
+                        .then(
+                            if (canOpenAuthor) Modifier.clickable { onOpenAuthor(info.userId) }
+                            else Modifier,
+                        )
+                        .padding(end = 6.dp),
+                )
+                Text(
+                    text = buildString {
+                        if (info.pageCount > 0) append("${info.pageCount} 页")
+                        if (info.date.isNotBlank()) {
+                            if (isNotEmpty()) append(" · ")
+                            append(info.date)
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (info.tags.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
