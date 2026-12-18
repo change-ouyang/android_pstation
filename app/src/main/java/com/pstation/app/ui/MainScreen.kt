@@ -1,5 +1,6 @@
 package com.pstation.app.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,12 +101,19 @@ fun MainScreen(vm: PixivViewModel) {
     val scope = rememberCoroutineScope()
     var previewAt by remember { mutableStateOf<Int?>(null) }
 
+    val context = LocalContext.current
+
     LaunchedEffect(state.message) {
         val msg = state.message ?: return@LaunchedEffect
-        vm.consumeMessage()          // 先消费，同一句文案下次仍能弹
-        scope.launch {               // 独立作用域，不被 key 变化取消
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(msg)
+        vm.consumeMessage()
+        // 预览层是全屏黑底，Snackbar 会被盖住看不见；预览打开时改用 Toast
+        if (previewAt != null) {
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        } else {
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar(msg)
+            }
         }
     }
 
@@ -273,6 +282,7 @@ fun MainScreenContent(
         PreviewOverlay(
             pages = state.pages,
             startIndex = at,
+            saving = state.saving,
             onClose = onClosePreview,
             onSave = actions.onSaveOne,
         )
