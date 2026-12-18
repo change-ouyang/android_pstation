@@ -71,9 +71,9 @@ Actions：https://github.com/change-ouyang/android_pstation/actions
 每次 push 到 `main`（PR 除外）：
 
 - `build` job 出 `PStation-1.0.N.apk`（artifact，保留 30 天）
-- `publish` job 自动开一个 `v1.0.N` Release，放两份资产：
-  - `PStation-1.0.N.apk` —— 版本化存档，回滚方便
-  - `PStation-latest.apk` —— 固定名，`releases/latest/download/PStation-latest.apk` 永远指向最新一版
+- `publish` job 自动开一个 `v1.0.N` Release，**资产只放一份**：`PStation-1.0.N.apk`
+  - 指定版本直链：`releases/download/v1.0.N/PStation-1.0.N.apk`
+  - 最新是哪个版本：看 Releases 页面或 `releases/latest` 返回的 tag
 
 > 仓库是私有的，Release 下载需要登录 GitHub 账号（手机浏览器登录一次即可）。想要匿名直链就把仓库改成 public。
 
