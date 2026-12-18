@@ -7,7 +7,7 @@ pixiv **作品 ID** → 能预览、能存相册的原图。免登录、无后�
 ## 使用
 
 1. 下载最新 APK：[Releases](https://github.com/change-ouyang/android_pstation/releases)（私有仓库，需登录 GitHub）
-2. 输入 `82775556`，或直接粘贴 `artworks/82775556` 这类链接
+2. 输入 `82775556`，或粘贴 `artworks/82775556` 这类链接；**被打散的数字也认**：`153猫305娘913` → `153305913`，`🎉ID:82775556🎉`、全角 `８２７７５５５６` 都能解析
 3. 选格式 → 解析 → 点图看大图 → 保存到相册 `Pictures/PStation`
 
 多图的页数自动探测；三个公共镜像 `pixiv.re` / `pixiv.cat` / `pixiv.nl` 并发探测，谁先出图用谁，命中后记忆。

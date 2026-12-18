@@ -39,12 +39,29 @@ class IdParserTest {
         assertEquals(82775556L, IdParser.parse("pstation://open?id=82775556"))
     }
 
+    /** 数字被汉字、英文、标点、表情打散，都要能拼回一个 ID */
+    @Test
+    fun parsesDigitsEmbeddedInNoise() {
+        assertEquals(153305913L, IdParser.parse("153猫305娘913"))
+        assertEquals(82775556L, IdParser.parse("🎉 82775556 🎉"))
+        assertEquals(82775556L, IdParser.parse("ID：82775556（P站）"))
+        assertEquals(82775556L, IdParser.parse("pixiv id is 82775556"))
+        assertEquals(82775556L, IdParser.parse("８２７７５５５６"))          // 全角数字
+        assertEquals(82775556L, IdParser.parse("8 2 7 7 5 5 5 6"))         // 空格打断
+        assertEquals(153305913L, IdParser.parse("153-305-913"))            // 标点打断
+    }
+
+    @Test
+    fun rejectsTooShortOrTooLongDigitRuns() {
+        assertNull(IdParser.parse("abc123"))               // 只有 3 位
+        assertNull(IdParser.parse("82775556, 78286152"))   // 拼起来 16 位：这是两个 ID，不能硬凑
+    }
+
     @Test
     fun rejectsNonNumericGarbage() {
         assertNull(IdParser.parse(""))
         assertNull(IdParser.parse("   "))
         assertNull(IdParser.parse("hello"))
-        assertNull(IdParser.parse("abc123"))
     }
 
     /**
@@ -58,8 +75,14 @@ class IdParserTest {
     }
 
     @Test
-    fun pageNumberOnlyForPixivLikeInput() {
+    fun bareIdWithPageKeepsId() {
+        assertEquals(82775556L, IdParser.parse("82775556-3"))
+    }
+
+    @Test
+    fun pageNumberOnlyForPixivLinkOrBarePair() {
         assertEquals(3, IdParser.parsePage("https://pixiv.re/78286152-3.png"))
+        assertEquals(3, IdParser.parsePage("78286152-3"))
         assertNull(IdParser.parsePage("82775556"))
         assertNull(IdParser.parsePage("2024-06-18"))
     }
