@@ -12,12 +12,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.Icon
@@ -29,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,10 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.pstation.app.data.PageRef
-import kotlinx.coroutines.launch
 
 /**
- * 全屏预览：左右滑动翻页 + 双指缩放 + 放大后拖动 + 箭头点击翻页 + 单张保存。
+ * 全屏预览：左右滑动翻页 + 双指缩放 + 放大后拖动 + 单张保存。
  *
  * 缩放手势和翻页手势会抢事件，所以这里不整体拦截：
  * 只有「多指」或「已放大」时才消费触摸（缩放/平移），其余情况把手势让给 Pager 去翻页。
@@ -62,7 +57,6 @@ fun PreviewOverlay(
     val pagerState = rememberPagerState(
         initialPage = startIndex.coerceIn(0, pages.lastIndex),
     ) { pages.size }
-    val scope = rememberCoroutineScope()
 
     // 列表变短（换作品/重新解析）时把页码收回来
     LaunchedEffect(pages.size) {
@@ -106,40 +100,6 @@ fun PreviewOverlay(
                 .align(Alignment.BottomCenter)
                 .padding(24.dp),
         )
-
-        // 箭头留着给不习惯滑动的场景
-        if (pagerState.currentPage > 0) {
-            IconButton(
-                onClick = {
-                    scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-                },
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .size(48.dp),
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = "上一页",
-                    tint = Color.White,
-                )
-            }
-        }
-        if (pagerState.currentPage < pages.lastIndex) {
-            IconButton(
-                onClick = {
-                    scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                },
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(48.dp),
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "下一页",
-                    tint = Color.White,
-                )
-            }
-        }
     }
 }
 
