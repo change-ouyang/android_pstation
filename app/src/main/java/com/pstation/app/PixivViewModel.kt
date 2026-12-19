@@ -195,7 +195,7 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
             _state.update {
                 it.copy(
                     saving = false,
-                    message = if (uri == null) failureHint() else "第 ${page.page} 页已存到 Pictures/PStation",
+                    message = if (uri == null) failureHint() else "已保存",
                 )
             }
         }

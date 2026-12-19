@@ -45,8 +45,9 @@ import com.pstation.app.data.PageRef
 /**
  * 全屏预览：左右滑动翻页 + 双指缩放 + 放大后拖动 + 单张保存。
  *
- * 手势分治的关键是「放大时把 Pager 关掉」：
- * 否则 Pager 的横向滚动手势会和图片拖动抢事件，表现为放大后只能拖动一点点。
+ * 两个关键点：
+ * 1. 放大时必须立刻把 Pager 关掉，否则 Pager 会抢走横向拖动；状态在手势里同步回调，不走异步 Effect。
+ * 2. 拖动要按缩放后的可视范围夹住偏移，否则图片被拖出视窗，看起来像「拖不动」。
  */
 @Composable
 fun PreviewOverlay(
@@ -62,7 +63,6 @@ fun PreviewOverlay(
         initialPage = startIndex.coerceIn(0, pages.lastIndex),
     ) { pages.size }
 
-    // 当前页是否处于放大状态：放大时禁止 Pager 滑动，让拖动完全交给图片
     var zoomed by remember { mutableStateOf(false) }
 
     LaunchedEffect(pages.size) {
@@ -72,7 +72,6 @@ fun PreviewOverlay(
         }
     }
 
-    // 翻页后重置缩放标记
     LaunchedEffect(pagerState.currentPage) {
         zoomed = false
     }
@@ -140,7 +139,6 @@ private fun ZoomableImage(url: String, onZoomChange: (Boolean) -> Unit) {
     var scale by remember(url) { mutableFloatStateOf(1f) }
     var offset by remember(url) { mutableStateOf(Offset.Zero) }
 
-    LaunchedEffect(scale) { onZoomChange(scale > 1.01f) }
     DisposableEffect(url) {
         onDispose { onZoomChange(false) }
     }
@@ -160,17 +158,31 @@ private fun ZoomableImage(url: String, onZoomChange: (Boolean) -> Unit) {
             .pointerInput(url) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.count { it.pressed }
 
+                        // 单指且未放大 → 不消费，交给 Pager 翻页
                         if (pressed > 1 || scale > 1.01f) {
-                            val zoom = event.calculateZoom()
+                            val next = (scale * event.calculateZoom()).coerceIn(1f, 6f)
                             val pan = event.calculatePan()
 
-                            val next = (scale * zoom).coerceIn(1f, 6f)
                             scale = next
-                            offset = if (next <= 1.01f) Offset.Zero else offset + pan
+                            offset = if (next <= 1.01f) {
+                                Offset.Zero
+                            } else {
+                                // 放大后最多拖到图片边缘：视野内可平移的范围 = 容器 × (scale - 1) / 2
+                                val maxX = size.width * (next - 1f) / 2f
+                                val maxY = size.height * (next - 1f) / 2f
+                                Offset(
+                                    (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                    (offset.y + pan.y).coerceIn(-maxY, maxY),
+                                )
+                            }
+
+                            // 同一帧就通知出去，Pager 立刻禁用，避免下一段拖动被它抢走
+                            onZoomChange(next > 1.01f)
 
                             event.changes.forEach { it.consume() }
                         }

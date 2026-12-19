@@ -300,7 +300,7 @@ private fun Header(onOpenHistory: () -> Unit) {
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = "作品 ID → 高清原图 · 三镜像自动切换 · v${BuildConfig.VERSION_NAME}",
+                text = "作品 ID → 高清原图 · v${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
