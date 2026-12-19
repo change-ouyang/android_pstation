@@ -36,7 +36,8 @@ buildConfigField("String", "MIRRORS", "\"https://img.yourdomain.com,https://pixi
 
 ## 注意
 
-- **国内网络不用挂代理**：`pixiv.re` 可直连（实测 1–3 秒出图），`pixiv.cat` / `pixiv.nl` 通常连不上，App 会「谁先回来用谁」不等慢的。作品信息卡走 `pixiv.net`，国内基本拿不到，只影响标题/作者显示，不影响看图下载。
+- **国内网络不用挂代理**：图片走自建 Worker（`img.schoolday.cc.cd`），App 启动时会并发测一遍 CF 的 `162.159.x` 段 IP 并自动排序，取最快的用；不通时回退系统 DNS 和公共镜像。实测同一张 1.7MB 图：默认解析 25 KB/s，优选 IP 下 400–900 KB/s。
+- 作品信息卡走 `pixiv.net`，国内基本拿不到，只影响标题/作者显示，不影响看图下载。
 - `i.pximg.net` 强制校验 `Referer: https://www.pixiv.net/`，`Http.kt` 与 `CoilSetup.kt` 已统一加头
 - 包名 `com.pstation.app.debug` **不要改**，改了会被系统当成新应用，覆盖不了旧包
 - 升 `targetSdk 35` 前先做 edge-to-edge insets 改造
