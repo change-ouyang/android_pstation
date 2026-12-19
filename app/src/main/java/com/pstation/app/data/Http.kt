@@ -19,6 +19,7 @@ object Http {
 
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .dns(PreferredDns)
             .connectTimeout(15, TimeUnit.SECONDS)
             // 大图在慢速链路上可能要几十秒，读超时放到 90 秒（探测另有 8 秒的 call timeout 兜着）
             .readTimeout(90, TimeUnit.SECONDS)

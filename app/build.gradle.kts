@@ -22,8 +22,8 @@ android {
         buildConfigField(
             "String",
             "MIRRORS",
-            // 第一位是快但可能给旧缓存的公共镜像；第二位是自建 Worker（内容正确，慢）
-            "\"https://pixiv.re,https://img.schoolday.cc.cd,https://pixiv.cat\""
+            // 自建 Worker 放第一位：内容与官方一致，且通过 IP 优选后速度最快
+            "\"https://img.schoolday.cc.cd,https://pixiv.re,https://pixiv.cat\""
         )
     }
 

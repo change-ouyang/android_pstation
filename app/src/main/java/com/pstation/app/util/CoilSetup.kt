@@ -16,6 +16,7 @@ object CoilSetup {
         ImageLoader.Builder(context)
             .okHttpClient {
                 OkHttpClient.Builder()
+                    .dns(com.pstation.app.data.PreferredDns)
                     .connectTimeout(20, TimeUnit.SECONDS)
                     // 大图 + 慢速链路：读超时放到 120 秒，宁可慢也要下完
                     .readTimeout(120, TimeUnit.SECONDS)
