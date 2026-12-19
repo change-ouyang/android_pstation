@@ -139,10 +139,14 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
         queryJob = viewModelScope.launch {
             val info = PixivApi.illust(id)
 
+            // 版本锚点：优先用官方 updateDate（作者改图就自动换 URL，旧缓存作废）；
+            // 拿不到官方信息（没代理 / 被 WAF 挡）时退到「当天」，保证最多只旧一天。
+            val ver = info?.version?.takeIf { it.isNotBlank() } ?: dayTag()
+
             val pages = if (explicitPage != null) {
-                listOfNotNull(PixivSource.resolve(id, explicitPage, ext))
+                listOfNotNull(PixivSource.resolve(id, explicitPage, ext, ver))
             } else {
-                PixivSource.pagesOf(id, ext, pageCount = info?.pageCount ?: 0)
+                PixivSource.pagesOf(id, ext, pageCount = info?.pageCount ?: 0, version = ver)
             }
 
             val hist = withContext(Dispatchers.IO) { history.add(id) }
@@ -327,4 +331,8 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
         "gif" -> "image/gif"
         else -> "image/jpeg"
     }
+
+    /** 拿不到官方 updateDate 时的兜底版本戳：一天换一次，最多旧一天 */
+    private fun dayTag(): String =
+        java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
 }

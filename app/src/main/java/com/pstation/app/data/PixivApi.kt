@@ -39,10 +39,23 @@ object PixivApi {
                         tags = readTags(body.optJSONArray("tags")),
                         pageCount = body.optInt("pageCount", 0),
                         date = body.optString("createDate").take(10),
+                        version = versionOf(body),
                     )
                 }
             }.getOrNull()
         }
+
+    /**
+     * 把 updateDate / uploadDate（2026-12-17T12:56:00+09:00）压成 202612171256。
+     * 只要作者重新上传或改过图，这个值就变，图片 URL 跟着变，旧缓存自然作废。
+     */
+    private fun versionOf(body: JSONObject): String {
+        val raw = body.optString("updateDate")
+            .ifBlank { body.optString("uploadDate") }
+            .ifBlank { body.optString("createDate") }
+        val digits = raw.filter { it.isDigit() }
+        return if (digits.length >= 12) digits.take(12) else ""
+    }
 
     private fun readTags(arr: JSONArray?): List<String> {
         if (arr == null) return emptyList()

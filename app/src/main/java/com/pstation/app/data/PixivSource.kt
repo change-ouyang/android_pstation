@@ -72,11 +72,21 @@ object PixivSource {
         return listOf(CORRECT_MIRROR) + mirrors.filterNot { it == CORRECT_MIRROR }
     }
 
-    fun buildUrl(mirror: String, id: Long, page: Int?, ext: String): String {
+    fun buildUrl(
+        mirror: String,
+        id: Long,
+        page: Int?,
+        ext: String,
+        version: String = "",
+    ): String {
         val base = mirror.trimEnd('/')
         val path = if (page == null || page <= 0) "$base/$id.$ext" else "$base/$id-$page.$ext"
-        val token = cacheBustToken
-        return if (token > 0L) "$path?v=$token" else path
+        // version 来自官方 updateDate：同一版本内 URL 恒定（图床与 Coil 都能命中缓存），
+        // 作者一改图 official 戳就变，URL 跟着变，旧缓存自动作废。
+        val tag = version.ifBlank {
+            if (cacheBustToken > 0L) cacheBustToken.toString() else ""
+        }
+        return if (tag.isNotEmpty()) "$path?v=$tag" else path
     }
 
     /**
@@ -119,9 +129,9 @@ object PixivSource {
     }
 
     /** 解析单页：命中过的镜像先试，不行再三镜像竞速，第一个成功的立即返回 */
-    suspend fun resolve(id: Long, page: Int?, ext: String): PageRef? {
+    suspend fun resolve(id: Long, page: Int?, ext: String, version: String = ""): PageRef? {
         preferred.get()?.let { hit ->
-            val url = buildUrl(hit, id, page, ext)
+            val url = buildUrl(hit, id, page, ext, version)
             if (probe(url)) return PageRef(page ?: 1, url, hit)
             preferred.compareAndSet(hit, null)
         }
@@ -130,7 +140,7 @@ object PixivSource {
             // 刷新模式：只信内容正确的自建镜像，逐个试（不竞速，避免快的旧缓存胜出）
             if (preferCorrect) {
                 for (mirror in orderedMirrors()) {
-                    val url = buildUrl(mirror, id, page, ext)
+                    val url = buildUrl(mirror, id, page, ext, version)
                     if (probe(url)) return@coroutineScope PageRef(page ?: 1, url, mirror)
                 }
                 return@coroutineScope null
@@ -139,7 +149,7 @@ object PixivSource {
             val winner = Channel<PageRef>(Channel.BUFFERED)
             val jobs = mirrors.map { mirror ->
                 launch(Dispatchers.IO) {
-                    val url = buildUrl(mirror, id, page, ext)
+                    val url = buildUrl(mirror, id, page, ext, version)
                     if (probe(url)) winner.trySend(PageRef(page ?: 1, url, mirror))
                 }
             }
@@ -162,8 +172,9 @@ object PixivSource {
         ext: String,
         max: Int = 30,
         pageCount: Int = 0,
+        version: String = "",
     ): List<PageRef> = coroutineScope {
-        val cacheKey = "$id-$ext"
+        val cacheKey = "$id-$ext-$version"
         pageCache[cacheKey]?.let { cached ->
             if (System.currentTimeMillis() - cached.at < CACHE_TTL_MS) {
                 return@coroutineScope cached.pages
@@ -174,12 +185,12 @@ object PixivSource {
         val limit = (pageCount.takeIf { it > 0 } ?: max).coerceIn(1, max)
 
         val hits = (1..limit).map { n ->
-            async(Dispatchers.IO) { resolve(id, n, ext) }
+            async(Dispatchers.IO) { resolve(id, n, ext, version) }
         }.awaitAll().filterNotNull().sortedBy { it.page }
 
         val result = if (hits.isEmpty()) {
             // 少数作品的单图地址不带 -1，回退到无页码形式
-            listOfNotNull(resolve(id, null, ext))
+            listOfNotNull(resolve(id, null, ext, version))
         } else {
             hits
         }

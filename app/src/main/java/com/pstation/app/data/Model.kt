@@ -17,4 +17,10 @@ data class IllustInfo(
     val tags: List<String> = emptyList(),
     val pageCount: Int = 0,
     val date: String = "",
+    /**
+     * 作品当前版本戳（官方 updateDate 压成 yyyyMMddHHmm）。
+     * 拼进图片 URL 的 ?v= 里：作者改图后官方戳会变，图床与 Coil 的旧缓存自然失效；
+     * 没改就一直是同一个值，缓存照常命中，不会每次都回源。
+     */
+    val version: String = "",
 )

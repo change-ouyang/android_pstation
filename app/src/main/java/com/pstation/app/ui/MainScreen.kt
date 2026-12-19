@@ -49,6 +49,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -92,8 +93,6 @@ data class MainActions(
     val onDownloadUpdate: () -> Unit = {},
     val onDismissUpdate: () -> Unit = {},
     val onOpenAuthor: (Long) -> Unit = {},
-    /** 预览里点刷新：关掉预览 + 强制重新解析（换一批 CDN 缓存 key） */
-    val onRefresh: () -> Unit = {},
 )
 
 @Composable
@@ -144,10 +143,6 @@ fun MainScreen(vm: PixivViewModel) {
             onDownloadUpdate = vm::downloadUpdate,
             onDismissUpdate = vm::dismissUpdate,
             onOpenAuthor = vm::openAuthor,
-            onRefresh = {
-                previewAt = null
-                vm.query(refresh = true)
-            },
         )
     }
 
@@ -291,7 +286,6 @@ fun MainScreenContent(
             saving = state.saving,
             onClose = onClosePreview,
             onSave = actions.onSaveOne,
-            onRefresh = actions.onRefresh,
         )
     }
 }
@@ -431,9 +425,11 @@ private fun ColumnScope.Body(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         itemsIndexed(state.pages) { index, page ->
+            // 格子比例跟着原图走：不再把竖图裁成方块，也不给横图留一大片黑边
+            var ratio by remember(page.url) { mutableFloatStateOf(0.72f) }
             Box(
                 modifier = Modifier
-                    .aspectRatio(0.72f)
+                    .aspectRatio(ratio)
                     .clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable { onOpen(index) },
@@ -441,7 +437,13 @@ private fun ColumnScope.Body(
                 AsyncImage(
                     model = page.url,
                     contentDescription = "第 ${index + 1} 页",
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
+                    onSuccess = { st ->
+                        val s = st.painter.intrinsicSize
+                        if (s.width > 1f && s.height > 1f) {
+                            ratio = (s.width / s.height).coerceIn(0.6f, 1.4f)
+                        }
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
                 Text(
