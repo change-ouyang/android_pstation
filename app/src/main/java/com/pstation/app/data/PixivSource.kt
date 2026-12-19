@@ -43,13 +43,33 @@ object PixivSource {
     private data class CachedPages(val at: Long, val pages: List<PageRef>)
     private val pageCache = ConcurrentHashMap<String, CachedPages>()
 
+    /** 自建 Worker：内容与官方一致，但受链路限制比较慢，只用于「刷新」和兜底 */
+    private const val CORRECT_MIRROR = "https://img.schoolday.cc.cd"
+
     /** 非 0 时给每张图带 `?v=<token>`，用来绕开第三方 CDN 里缓存的旧版本 */
     @Volatile
     private var cacheBustToken: Long = 0L
 
+    /** 刷新后优先走内容正确的自建镜像 */
+    @Volatile
+    private var preferCorrect = false
+
     /** 下次解析强制换一批缓存 key（重新回源，拿当前版本的图） */
     fun forceRefresh() {
         cacheBustToken = System.currentTimeMillis()
+        preferCorrect = true
+        // 清掉记忆的镜像，否则会继续先试原来那个（可能给旧缓存）
+        preferred.set(null)
+    }
+
+    /** 普通解析时复位，回到「快优先」的默认顺序 */
+    fun resetPreference() {
+        preferCorrect = false
+    }
+
+    private fun orderedMirrors(): List<String> {
+        if (!preferCorrect) return mirrors
+        return listOf(CORRECT_MIRROR) + mirrors.filterNot { it == CORRECT_MIRROR }
     }
 
     fun buildUrl(mirror: String, id: Long, page: Int?, ext: String): String {
@@ -107,6 +127,15 @@ object PixivSource {
         }
 
         return coroutineScope {
+            // 刷新模式：只信内容正确的自建镜像，逐个试（不竞速，避免快的旧缓存胜出）
+            if (preferCorrect) {
+                for (mirror in orderedMirrors()) {
+                    val url = buildUrl(mirror, id, page, ext)
+                    if (probe(url)) return@coroutineScope PageRef(page ?: 1, url, mirror)
+                }
+                return@coroutineScope null
+            }
+
             val winner = Channel<PageRef>(Channel.BUFFERED)
             val jobs = mirrors.map { mirror ->
                 launch(Dispatchers.IO) {

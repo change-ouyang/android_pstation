@@ -111,10 +111,13 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
-        // 主动刷新：丢掉结果缓存，并给图片 URL 换一批缓存 key，绕开镜像的旧图
+        // 主动刷新：丢掉结果缓存，并给图片 URL 换一批缓存 key，绕开镜像的旧图；
+        // 同时把内容正确的自建镜像提到第一位
         if (refresh) {
             PixivSource.clearCache()
             PixivSource.forceRefresh()
+        } else {
+            PixivSource.resetPreference()
         }
 
         // 连续触发（深链、连点）时只保留最后一次，避免旧结果覆盖新结果
