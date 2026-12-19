@@ -43,9 +43,20 @@ object PixivSource {
     private data class CachedPages(val at: Long, val pages: List<PageRef>)
     private val pageCache = ConcurrentHashMap<String, CachedPages>()
 
+    /** 非 0 时给每张图带 `?v=<token>`，用来绕开第三方 CDN 里缓存的旧版本 */
+    @Volatile
+    private var cacheBustToken: Long = 0L
+
+    /** 下次解析强制换一批缓存 key（重新回源，拿当前版本的图） */
+    fun forceRefresh() {
+        cacheBustToken = System.currentTimeMillis()
+    }
+
     fun buildUrl(mirror: String, id: Long, page: Int?, ext: String): String {
         val base = mirror.trimEnd('/')
-        return if (page == null || page <= 0) "$base/$id.$ext" else "$base/$id-$page.$ext"
+        val path = if (page == null || page <= 0) "$base/$id.$ext" else "$base/$id-$page.$ext"
+        val token = cacheBustToken
+        return if (token > 0L) "$path?v=$token" else path
     }
 
     /**

@@ -18,6 +18,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +57,7 @@ fun PreviewOverlay(
     saving: Boolean,
     onClose: () -> Unit,
     onSave: (PageRef) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     if (pages.isEmpty()) return
 
@@ -100,6 +102,14 @@ fun PreviewOverlay(
                 .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            // 镜像偶尔会给旧缓存，发现图不对时点这里重新回源
+            IconButton(onClick = onRefresh) {
+                Icon(
+                    Icons.Default.Refresh,
+                    contentDescription = "重新加载原图",
+                    tint = Color.White,
+                )
+            }
             IconButton(
                 onClick = { pages.getOrNull(pagerState.currentPage)?.let(onSave) },
                 enabled = !saving,

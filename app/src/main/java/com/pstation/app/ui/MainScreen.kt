@@ -92,6 +92,8 @@ data class MainActions(
     val onDownloadUpdate: () -> Unit = {},
     val onDismissUpdate: () -> Unit = {},
     val onOpenAuthor: (Long) -> Unit = {},
+    /** 预览里点刷新：关掉预览 + 强制重新解析（换一批 CDN 缓存 key） */
+    val onRefresh: () -> Unit = {},
 )
 
 @Composable
@@ -133,7 +135,7 @@ fun MainScreen(vm: PixivViewModel) {
         MainActions(
             onInput = vm::onInput,
             onExt = vm::setExt,
-            onQuery = vm::query,
+            onQuery = { vm.query() },
             onSaveAll = vm::saveAll,
             onSaveOne = vm::saveOne,
             onHistoryPick = { id -> vm.onInput(id.toString()) },
@@ -142,6 +144,10 @@ fun MainScreen(vm: PixivViewModel) {
             onDownloadUpdate = vm::downloadUpdate,
             onDismissUpdate = vm::dismissUpdate,
             onOpenAuthor = vm::openAuthor,
+            onRefresh = {
+                previewAt = null
+                vm.query(refresh = true)
+            },
         )
     }
 
@@ -285,6 +291,7 @@ fun MainScreenContent(
             saving = state.saving,
             onClose = onClosePreview,
             onSave = actions.onSaveOne,
+            onRefresh = actions.onRefresh,
         )
     }
 }

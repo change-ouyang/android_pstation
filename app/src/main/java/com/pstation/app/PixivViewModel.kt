@@ -103,12 +103,18 @@ class PixivViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun query() {
+    fun query(refresh: Boolean = false) {
         val raw = _state.value.input
         val id = IdParser.parse(raw)
         if (id == null) {
             _state.update { it.copy(message = "没认出作品ID，粘贴 pixiv 链接或直接输入数字") }
             return
+        }
+
+        // 主动刷新：丢掉结果缓存，并给图片 URL 换一批缓存 key，绕开镜像的旧图
+        if (refresh) {
+            PixivSource.clearCache()
+            PixivSource.forceRefresh()
         }
 
         // 连续触发（深链、连点）时只保留最后一次，避免旧结果覆盖新结果
